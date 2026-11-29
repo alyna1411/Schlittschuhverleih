@@ -26,8 +26,11 @@ builder.Services.AddDbContext<SkateDbContext>(options =>
 );
 
 // Services und Repositories registrieren
+builder.Services.AddScoped<SkateService>();
 builder.Services.AddScoped<StorageService>();
+builder.Services.AddScoped<ISkateRepository, SkateRepository>();
 builder.Services.AddScoped<IStorageRepository, StorageRepository>();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 // Controllers für REST-API registrieren
 builder.Services.AddControllers();

@@ -10,8 +10,13 @@ public class SkateDbContext : DbContext
     {
     }
 
+    // Registrierte Entität: StorageLocation
     public DbSet<StorageLocation> StorageLocations =>
         Set<StorageLocation>();
+
+    // Registrierte Entität: Skate
+    public DbSet<Skate> Skates =>
+        Set<Skate>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

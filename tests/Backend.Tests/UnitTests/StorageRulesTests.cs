@@ -31,4 +31,33 @@ public class StorageRulesTests
     {
         Assert.False(StorageRules.IsValidCode(code));
     }
+
+    // Zusätzliche Paare bei ausreichender Regalfachkapazität erlauben
+    [Theory]
+    [InlineData(0, 5, 10)]
+    [InlineData(0, 10, 10)]
+    [InlineData(5, 5, 10)]
+    [InlineData(9, 1, 10)]
+    public void EnoughCapacity_ShouldReturnTrue(
+        int occupied, int additional, int maximum)
+    {
+        Assert.True(StorageRules.HasEnoughCapacity(
+            occupied, additional, maximum));
+    }
+
+    // Regalfachüberbelegung und ungültige Kapazitätswerte verhindern
+    [Theory]
+    [InlineData(5, 6, 10)]
+    [InlineData(10, 1, 10)]
+    [InlineData(9, 2, 10)]
+    [InlineData(-1, 5, 10)]
+    [InlineData(0, -1, 10)]
+    [InlineData(0, 1, 0)]
+    [InlineData(int.MaxValue, 1, 10)]
+    public void ExceededCapacity_ShouldReturnFalse(
+        int occupied, int additional, int maximum)
+    {
+        Assert.False(StorageRules.HasEnoughCapacity(
+            occupied, additional, maximum));
+    }
 }

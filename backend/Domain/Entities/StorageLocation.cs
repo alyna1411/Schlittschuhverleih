@@ -9,4 +9,7 @@ public class StorageLocation
 
     // Maximale Anzahl Schlittschuhpaare pro Regalfach
     public int MaxCapacity { get; set; } = 10;
+
+    // Ein Regalfach kann mehrere Bestandspositionen enthalten
+    public ICollection<Skate> Skates { get; set; } = new List<Skate>();
 }

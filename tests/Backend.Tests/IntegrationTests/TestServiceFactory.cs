@@ -13,4 +13,12 @@ public static class TestServiceFactory
         return new StorageService(
             new StorageRepository(db));
     }
+
+    public static SkateService CreateSkateService(SkateDbContext db)
+    {
+        return new SkateService(
+            new SkateRepository(db),
+            new StorageRepository(db),
+            new UnitOfWork(db));
+    }
 }

@@ -1,3 +1,4 @@
+using backend.Domain.Entities;
 using backend.Infrastructure.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -61,5 +62,54 @@ public class StorageServiceTests
             Assert.Equal(0, location.OccupiedPairs);
             Assert.Equal(10, location.FreeCapacity);
         });
+    }
+
+    // Tatsächliche Lagerbelegung einschließlich ausgeliehener Paare berechnen
+    [Fact]
+    public async Task GetAllAsync_ShouldReturnCorrectOccupancy()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+
+        // Regalfach für den Test vorbereiten
+        var location = new StorageLocation
+        {
+            Code = "A1.1",
+            MaxCapacity = 10
+        };
+
+        // Unterschiedliche Bestandspositionen im selben Regalfach anlegen
+        db.Context.Skates.AddRange(
+            new Skate
+            {
+                Type = "Eiskunstlauf",
+                Category = "Damen",
+                Color = "Weiß",
+                Size = 38,
+                TotalQuantity = 4,
+                AvailableQuantity = 2,
+                StorageLocationEntity = location
+            },
+            new Skate
+            {
+                Type = "Eishockey",
+                Category = "Herren",
+                Color = "Rot",
+                Size = 42,
+                TotalQuantity = 3,
+                AvailableQuantity = 3,
+                StorageLocationEntity = location
+            });
+
+        await db.Context.SaveChangesAsync();
+
+        var service = TestServiceFactory.CreateStorageService(db.Context);
+
+        var result = Assert.Single(await service.GetAllAsync());
+
+        // Reservierte statt ausschließlich verfügbare Paare berücksichtigen
+        Assert.Equal("A1.1", result.Code);
+        Assert.Equal(10, result.MaxCapacity);
+        Assert.Equal(7, result.OccupiedPairs);
+        Assert.Equal(3, result.FreeCapacity);
     }
 }

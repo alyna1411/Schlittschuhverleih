@@ -15,4 +15,16 @@ public static class StorageRules
             @"^[ABC][1-3]\.[1-3]$"
         );
     }
+
+    // Prüft, ob das Regalfach ausreichend freie Kapazität besitzt (GR09)
+    public static bool HasEnoughCapacity(
+        int occupiedPairs,
+        int additionalPairs,
+        int maxCapacity)
+    {
+        return occupiedPairs >= 0 &&
+               additionalPairs >= 0 &&
+               maxCapacity > 0 &&
+               occupiedPairs + (long)additionalPairs <= maxCapacity;
+    }
 }

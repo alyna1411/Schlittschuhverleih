@@ -1,4 +1,5 @@
 using backend.Application.Interfaces;
+using backend.Domain.Entities;
 using backend.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,6 +14,14 @@ public class StorageRepository : IStorageRepository
         _db = db;
     }
 
+    // Regalfach anhand des Codes suchen
+    public async Task<StorageLocation?> GetByCodeAsync(
+        string code)
+    {
+        return await _db.StorageLocations
+            .FirstOrDefaultAsync(r => r.Code == code);
+    }
+
     // Alle Regalfächer inklusive aktueller Belegung laden
     public async Task<List<StorageOccupancy>>
         GetAllWithOccupancyAsync()
@@ -24,7 +33,7 @@ public class StorageRepository : IStorageRepository
                 r.Id,
                 r.Code,
                 r.MaxCapacity,
-                0))
+                r.Skates.Sum(s => s.TotalQuantity)))
             .ToListAsync();
     }
 }

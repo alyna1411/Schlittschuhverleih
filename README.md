@@ -13,7 +13,7 @@ Trennung der Verantwortlichkeiten.
 ## 🚀 Funktionen
 
 
-### Schlittschuhverwaltung (geplant)
+### Schlittschuhverwaltung (teilweise geplant)
 
 - Erfassung und Anzeige von Schlittschuhbeständen
 - Änderung von Bestandsmengen
@@ -68,13 +68,11 @@ entwickelt, die sich an den Prinzipien der Clean Architecture orientiert.
 ```bash
 Vue 3 Frontend
     ↓
-ASP.NET Core API (Controllers)
-    ↓
-Application Layer (Services, DTOs, Interfaces)
-    ↓
-Domain Layer (Entities, Rules)
-    ↓
-Infrastructure Layer (EF Core, DbContext, Migrations)
+ASP.NET Core Backend
+    ├── Controllers (REST API)
+    ├── Application Layer (Services, DTOs, Interfaces)
+    ├── Domain Layer (Entities, Rules)
+    └── Infrastructure Layer (Repositories, EF Core, Unit of Work, Migrations)
     ↓
 SQLite Database
 ```
@@ -94,16 +92,24 @@ Schlittschuhverleih/
 │   │   ├── DTOs/
 │   │   │   ├── Rentals/
 │   │   │   ├── Skates/
+│   │   │   │   ├── CreateSkateDto.cs
+│   │   │   │   └── SkateResponseDto.cs
 │   │   │   └── Storage/
 │   │   │       └── StorageLocationResponseDto.cs
 │   │   ├── Interfaces/
-│   │   │   └── IStorageRepository.cs
+│   │   │   ├── ISkateRepository.cs
+│   │   │   ├── IStorageRepository.cs
+│   │   │   └── IUnitOfWork.cs
 │   │   └── Services/
+│   │       ├── SkateService.cs
 │   │       └── StorageService.cs
 │   ├── Controllers/
+│   │   ├── SkatesController.cs
 │   │   └── StorageController.cs
 │   ├── Domain/
 │   │   ├── Entities/
+│   │   │   ├── Skate.cs
+│   │       ├── SkateRules.cs
 │   │   │   └── StorageLocation.cs
 │   │   └── Rules/
 │   │       └── StorageRules.cs
@@ -111,12 +117,15 @@ Schlittschuhverleih/
 │   │   ├── Api/
 │   │   ├── Persistence/
 │   │   │   ├── Configurations/
+│   │   │   │   ├── SkateConfiguration.cs
 │   │   │   │   └── StorageLocationConfiguration.cs
 │   │   │   ├── Migrations/
 │   │   │   ├── Seed/
 │   │   │   │   └── StorageLocationSeeder.cs
 │   │   │   └── SkateDbContext.cs
+│   │   │   └── UnitOfWork.cs
 │   │   └── Repositories/
+│   │       ├── SkateRepository.cs
 │   │       └── StorageRepository.cs
 │   ├── Properties/
 │   │   └── launchSettings.json
@@ -219,7 +228,6 @@ Die Tests orientieren sich am Arrange-Act-Assert-Prinzip (AAA).
 - Node.js + npm
 - Git
 
-
 ### Repository klonen
 
 ```bash
@@ -229,7 +237,6 @@ git clone https://github.com/alyna1411/Schlittschuhverleih.git
 cd Schlittschuhverleih
 
 ```
-
 
 ### Backend starten
 
@@ -252,7 +259,6 @@ npm install
 npm run dev
 
 ```
-
 
 ### Frontend und Backend laufen unter:
 

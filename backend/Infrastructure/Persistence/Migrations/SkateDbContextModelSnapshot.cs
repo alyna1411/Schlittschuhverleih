@@ -16,6 +16,46 @@ namespace backend.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.5");
 
+            modelBuilder.Entity("backend.Domain.Entities.Skate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AvailableQuantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Size")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("StorageLocationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TotalQuantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StorageLocationId");
+
+                    b.HasIndex("Type", "Category", "Color", "Size", "StorageLocationId")
+                        .IsUnique();
+
+                    b.ToTable("Skates", (string)null);
+                });
+
             modelBuilder.Entity("backend.Domain.Entities.StorageLocation", b =>
                 {
                     b.Property<int>("Id")
@@ -40,6 +80,22 @@ namespace backend.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_StorageLocations_MaxCapacity", "\"MaxCapacity\" >= 1");
                         });
+                });
+
+            modelBuilder.Entity("backend.Domain.Entities.Skate", b =>
+                {
+                    b.HasOne("backend.Domain.Entities.StorageLocation", "StorageLocationEntity")
+                        .WithMany("Skates")
+                        .HasForeignKey("StorageLocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("StorageLocationEntity");
+                });
+
+            modelBuilder.Entity("backend.Domain.Entities.StorageLocation", b =>
+                {
+                    b.Navigation("Skates");
                 });
 #pragma warning restore 612, 618
         }
