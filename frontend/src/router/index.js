@@ -1,15 +1,18 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import DashboardView from '../views/DashboardView.vue'
+import SkatesView from '../views/SkatesView.vue'
 import StorageView from '../views/StorageView.vue'
 
 // Router und verfügbare Anwendungsrouten konfigurieren
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    // Startseite
-    { path: '/', component: DashboardView },
+    // Startseite zur Schlittschuhverwaltung weiterleiten
+    { path: '/', redirect: '/skates' },
 
-    // Regalübersicht
+    // Schlittschuhbestand und Bestandserfassung
+    { path: '/skates', name: 'bestand', component: SkatesView },
+
+    // Regalübersicht und Regalfachauswahl
     { path: '/storage', name: 'regale', component: StorageView },
   ],
 })

@@ -4,14 +4,28 @@ import { createRequire } from 'node:module'
 const require = createRequire(process.cwd() + '/package.json')
 const { test, expect } = require('@playwright/test')
 
+// Testdaten für vorhandene Schlittschuhbestände
+const skates = [
+  {
+    id: 1,
+    type: 'Eiskunstlauf',
+    category: 'Damen',
+    color: 'Weiß',
+    size: 38,
+    totalQuantity: 2,
+    availableQuantity: 2,
+    storageLocation: 'A1.1',
+  },
+]
+
 // Testdaten für alle 27 Regalfächer erzeugen
 const storageLocations = ['A', 'B', 'C'].flatMap(shelf =>
   [1, 2, 3].flatMap(row =>
     [1, 2, 3].map(column => ({
       code: `${shelf}${row}.${column}`,
       maxCapacity: 10,
-      occupiedPairs: 0,
-      freeCapacity: 10,
+      occupiedPairs: shelf === 'A' && row === 1 && column === 1 ? 2 : 0,
+      freeCapacity: shelf === 'A' && row === 1 && column === 1 ? 8 : 10,
     }))
   )
 ).map((location, index) => ({
@@ -19,10 +33,14 @@ const storageLocations = ['A', 'B', 'C'].flatMap(shelf =>
   ...location,
 }))
 
-test('Navbar öffnet die Regalübersicht und bleibt beim Scrollen sichtbar', async ({ page }) => {
+test('Navbar wechselt zwischen den Ansichten und bleibt beim Scrollen sichtbar', async ({ page }) => {
   // Testdaten ohne Backend bereitstellen
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname
+
+    if (path === '/api/skates') {
+      return route.fulfill({ json: skates })
+    }
 
     if (path === '/api/storage') {
       return route.fulfill({ json: storageLocations })
@@ -36,20 +54,49 @@ test('Navbar öffnet die Regalübersicht und bleibt beim Scrollen sichtbar', asy
 
   const navbar = page.locator('.navbar')
 
+  const bestandButton = navbar.getByRole('button', {
+    name: /Schlittschuhbestand/,
+  })
+
   const regaleButton = navbar.getByRole('button', {
     name: /Regalübersicht/,
   })
 
-  // Startseite überprüfen
+  // Automatische Weiterleitung zum Schlittschuhbestand überprüfen
+  await expect(page).toHaveURL(/\/skates$/)
+
+  // Startseite: Schlittschuhbestand
   await expect(navbar).toBeVisible()
+  await expect(bestandButton).toBeVisible()
   await expect(regaleButton).toBeVisible()
+
+  await expect(bestandButton).toHaveClass(/active/)
+  await expect(bestandButton).toHaveAttribute('aria-current', 'page')
   await expect(regaleButton).not.toHaveClass(/active/)
+
+  await expect(page.locator('#bestand')).toBeVisible()
+
+  await expect(
+    page.getByRole('heading', {
+      name: 'Neue Schlittschuhe hinzufügen',
+    })
+  ).toBeVisible()
+
+  await expect(page.locator('#bestand tbody tr')).toHaveCount(1)
+  await expect(page.locator('#bestand tbody'))
+    .toContainText('Eiskunstlauf')
+
+  await expect(page.locator('#regale')).toHaveCount(0)
 
   // Regalübersicht auswählen
   await regaleButton.click()
 
   await expect(page).toHaveURL(/\/storage$/)
   await expect(regaleButton).toHaveClass(/active/)
+  await expect(regaleButton).toHaveAttribute('aria-current', 'page')
+  await expect(bestandButton).not.toHaveClass(/active/)
+
+  await expect(page.locator('#bestand')).toHaveCount(0)
 
   // Kapazitätsübersicht und Regalfächer anzeigen
   await expect(
@@ -67,17 +114,31 @@ test('Navbar öffnet die Regalübersicht und bleibt beim Scrollen sichtbar', asy
   ).toBeVisible()
 
   await expect(page.locator('.storage-summary'))
-    .toContainText('0 / 90 Slot(s) belegt')
+    .toContainText('2 / 90 Slot(s) belegt')
 
   // Zu Regal B wechseln
-  await page.getByRole('tab', { name: 'Regal B' }).click()
+  const shelfBButton = page.getByRole('button', {
+    name: 'Regal B',
+    exact: true,
+  })
 
+  await shelfBButton.click()
+
+  await expect(shelfBButton).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.storage-slot')).toHaveCount(9)
   await expect(page.getByText('B1.1', { exact: true })).toBeVisible()
   await expect(page.getByText('A1.1', { exact: true })).toHaveCount(0)
 
   // Zu Regal C wechseln
-  await page.getByRole('tab', { name: 'Regal C' }).click()
+  const shelfCButton = page.getByRole('button', {
+    name: 'Regal C',
+    exact: true,
+  })
+
+  await shelfCButton.click()
+
+  await expect(shelfCButton).toHaveAttribute('aria-pressed', 'true')
+  await expect(shelfBButton).toHaveAttribute('aria-pressed', 'false')
 
   await expect(page.locator('.storage-slot')).toHaveCount(9)
   await expect(page.getByText('C1.1', { exact: true })).toBeVisible()
@@ -98,4 +159,16 @@ test('Navbar öffnet die Regalübersicht und bleibt beim Scrollen sichtbar', asy
     const rect = await navbar.boundingBox()
     return Math.round(rect?.y ?? -999)
   }).toBe(0)
+
+  // Wieder zum Schlittschuhbestand wechseln
+  await bestandButton.click()
+
+  await expect(page).toHaveURL(/\/skates$/)
+  await expect(bestandButton).toHaveClass(/active/)
+  await expect(bestandButton).toHaveAttribute('aria-current', 'page')
+  await expect(regaleButton).not.toHaveClass(/active/)
+
+  await expect(page.locator('#bestand')).toBeVisible()
+  await expect(page.locator('#bestand tbody tr')).toHaveCount(1)
+  await expect(page.locator('#regale')).toHaveCount(0)
 })

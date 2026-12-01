@@ -1,14 +1,38 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick } from 'vue'
 import { createRentalSystem } from '../../../../frontend/src/composables/useRentalSystem.js'
 import { getAllStorageLocations } from '../../../../frontend/src/services/storageApi.js'
+import {
+  getAllSkates,
+  createSkate,
+} from '../../../../frontend/src/services/skateApi.js'
 
 // API-Aufrufe durch Mock-Funktionen ersetzen
 vi.mock('../../../../frontend/src/services/storageApi.js', () => ({
   getAllStorageLocations: vi.fn(),
 }))
 
-// Mock-Funktionen nach jedem Test zurücksetzen
+vi.mock('../../../../frontend/src/services/skateApi.js', () => ({
+  getAllSkates: vi.fn(),
+  createSkate: vi.fn(),
+}))
+
+let system
+let scope
+
+// Isolierten Anwendungszustand vor jedem Test initialisieren
+beforeEach(() => {
+  getAllStorageLocations.mockResolvedValue([])
+  getAllSkates.mockResolvedValue([])
+
+  scope = effectScope()
+  system = scope.run(() => createRentalSystem())
+})
+
+// Reaktive Seiteneffekte, Timer und Mock-Funktionen zurücksetzen
 afterEach(() => {
+  scope.stop()
+  vi.useRealTimers()
   vi.resetAllMocks()
 })
 
@@ -20,20 +44,79 @@ const locations = [
   { id: 4, code: 'C1.1', maxCapacity: 10, occupiedPairs: 0, freeCapacity: 10 },
 ]
 
+// Testdaten für vorhandene Schlittschuhbestände
+const skates = [
+  {
+    id: 1,
+    type: 'Eiskunstlauf',
+    category: 'Damen',
+    color: 'Weiß',
+    size: 38,
+    totalQuantity: 3,
+    availableQuantity: 3,
+    storageLocation: 'A1.1',
+  },
+  {
+    id: 2,
+    type: 'Eishockey',
+    category: 'Herren',
+    color: 'Rot',
+    size: 42,
+    totalQuantity: 5,
+    availableQuantity: 5,
+    storageLocation: 'A1.2',
+  },
+  {
+    id: 3,
+    type: 'Freizeit',
+    category: 'Unisex',
+    color: 'Blau',
+    size: 40,
+    totalQuantity: 2,
+    availableQuantity: 2,
+    storageLocation: 'B1.1',
+  },
+]
+
+// Formulardaten für einen neuen Schlittschuhbestand
+const newSkateData = {
+  type: 'Eishockey',
+  category: 'Herren',
+  color: 'Rot',
+  size: 44,
+  quantity: 3,
+  storageLocation: 'C1.1',
+}
+
+// Erwartete API-Antwort nach erfolgreicher Bestandserfassung
+const createdSkate = {
+  id: 4,
+  type: 'Eishockey',
+  category: 'Herren',
+  color: 'Rot',
+  size: 44,
+  totalQuantity: 3,
+  availableQuantity: 3,
+  storageLocation: 'C1.1',
+}
+
 describe('useRentalSystem', () => {
   // Anwendungszustand ohne vorhandene Daten initialisieren
   it('initialisiert einen leeren Anwendungszustand', () => {
-    const system = createRentalSystem()
-
+    expect(system.skates.value).toEqual([])
     expect(system.storageLocations.value).toEqual([])
     expect(system.error.value).toBe('')
+    expect(system.success.value).toBe('')
+    expect(system.selectedStorageLocation.value).toBe('')
+    expect(system.selectingStorageLocation.value).toBe(false)
+    expect(system.requiredStorageCapacity.value).toBe(1)
+    expect(system.totalPairs.value).toBe(0)
+    expect(system.availablePairs.value).toBe(0)
   })
 
   // Lagerorte abrufen und im reaktiven Zustand speichern
   it('lädt die Lagerorte erfolgreich', async () => {
     getAllStorageLocations.mockResolvedValue(locations)
-
-    const system = createRentalSystem()
 
     await system.loadAll()
 
@@ -42,11 +125,20 @@ describe('useRentalSystem', () => {
     expect(system.error.value).toBe('')
   })
 
+  // Schlittschuhbestände abrufen und im reaktiven Zustand speichern
+  it('lädt die Schlittschuhbestände erfolgreich', async () => {
+    getAllSkates.mockResolvedValue(skates)
+
+    await system.loadAll()
+
+    expect(getAllSkates).toHaveBeenCalledOnce()
+    expect(system.skates.value).toEqual(skates)
+    expect(system.error.value).toBe('')
+  })
+
   // Zusammengefasste Kapazitäten je Regal berechnen
   it('berechnet die Kapazitäten der Regale korrekt', async () => {
     getAllStorageLocations.mockResolvedValue(locations)
-
-    const system = createRentalSystem()
 
     await system.loadAll()
 
@@ -57,13 +149,23 @@ describe('useRentalSystem', () => {
     ])
   })
 
+  // Gesamtbestand und verfügbare Schlittschuhpaare berechnen
+  it('berechnet die Bestandskennzahlen korrekt', async () => {
+    getAllSkates.mockResolvedValue(skates)
+
+    await system.loadAll()
+
+    expect(system.totalPairs.value).toBe(10)
+    expect(system.availablePairs.value).toBe(10)
+  })
+
   // Fehler beim Laden der Lagerorte im Zustand speichern
   it('behandelt Fehler beim Laden der Lagerorte', async () => {
     getAllStorageLocations.mockRejectedValue(
       new Error('Lagerorte konnten nicht geladen werden.')
     )
 
-    const system = createRentalSystem()
+    getAllSkates.mockResolvedValue(skates)
 
     await system.loadAll()
 
@@ -71,16 +173,207 @@ describe('useRentalSystem', () => {
       .toBe('Lagerorte konnten nicht geladen werden.')
 
     expect(system.storageLocations.value).toEqual([])
+    expect(system.skates.value).toEqual(skates)
   })
 
-  // Fehlermeldung beim Schließen der Benachrichtigung zurücksetzen
-  it('setzt die Fehlermeldung zurück', () => {
-    const system = createRentalSystem()
+  // Lagerorte trotz eines Fehlers beim Laden der Schlittschuhe übernehmen
+  it('behandelt Fehler beim Laden der Schlittschuhbestände', async () => {
+    getAllSkates.mockRejectedValue(
+      new Error('Schlittschuhbestände konnten nicht geladen werden.')
+    )
 
+    getAllStorageLocations.mockResolvedValue(locations)
+
+    await system.loadAll()
+
+    expect(system.error.value)
+      .toBe('Schlittschuhbestände konnten nicht geladen werden.')
+
+    expect(system.skates.value).toEqual([])
+    expect(system.storageLocations.value).toEqual(locations)
+  })
+
+  // Auswahlmodus mit benötigter Lagerkapazität aktivieren
+  it('startet die Regalfachauswahl', () => {
+    system.beginStorageSelection('7')
+
+    expect(system.selectingStorageLocation.value).toBe(true)
+    expect(system.requiredStorageCapacity.value).toBe(7)
+  })
+
+  // Geeignetes Regalfach übernehmen und Auswahlmodus beenden
+  it('wählt ein Regalfach mit ausreichender Kapazität aus', async () => {
+    getAllStorageLocations.mockResolvedValue(locations)
+
+    await system.loadAll()
+
+    system.beginStorageSelection(7)
+
+    const result = system.chooseStorageLocation('A1.1')
+
+    expect(result).toBe(true)
+    expect(system.selectedStorageLocation.value).toBe('A1.1')
+    expect(system.selectingStorageLocation.value).toBe(false)
+  })
+
+  // Ungeeignete Regalfächer und ungültige Kapazitäten ablehnen
+  it.each([
+    ['A1.2', 7],
+    ['D1.1', 1],
+    ['A1.1', 0],
+    ['A1.1', 1.5],
+  ])('lehnt Regalfach %s bei Kapazitätsanforderung %s ab',
+    async (code, quantity) => {
+      getAllStorageLocations.mockResolvedValue(locations)
+
+      await system.loadAll()
+
+      system.beginStorageSelection(quantity)
+
+      const result = system.chooseStorageLocation(code)
+
+      expect(result).toBe(false)
+      expect(system.selectedStorageLocation.value).toBe('')
+      expect(system.selectingStorageLocation.value).toBe(true)
+    }
+  )
+
+  // Regalfachauswahl außerhalb des Auswahlmodus verhindern
+  it('verhindert die Regalfachauswahl ohne aktiven Auswahlmodus', async () => {
+    getAllStorageLocations.mockResolvedValue(locations)
+
+    await system.loadAll()
+
+    expect(system.chooseStorageLocation('A1.1')).toBe(false)
+    expect(system.selectedStorageLocation.value).toBe('')
+  })
+
+  // Auswahlmodus abbrechen, ohne ein zuvor gewähltes Regalfach zu löschen
+  it('bricht die Regalfachauswahl ab', () => {
+    system.selectedStorageLocation.value = 'A1.1'
+    system.beginStorageSelection(4)
+
+    system.cancelStorageSelection()
+
+    expect(system.selectingStorageLocation.value).toBe(false)
+    expect(system.selectedStorageLocation.value).toBe('A1.1')
+  })
+
+  // Ausgewähltes Regalfach und Auswahlmodus zurücksetzen
+  it('setzt das ausgewählte Regalfach zurück', () => {
+    system.selectedStorageLocation.value = 'A1.1'
+    system.beginStorageSelection(4)
+
+    system.clearSelectedStorageLocation()
+
+    expect(system.selectedStorageLocation.value).toBe('')
+    expect(system.selectingStorageLocation.value).toBe(false)
+  })
+
+  // Bestand erfassen und betroffene Anwendungsdaten aktualisieren
+  it('fügt einen Schlittschuhbestand erfolgreich hinzu', async () => {
+    const updatedLocations = locations.map(location =>
+      location.code === 'C1.1'
+        ? { ...location, occupiedPairs: 3, freeCapacity: 7 }
+        : location
+    )
+
+    createSkate.mockResolvedValue(createdSkate)
+    getAllSkates.mockResolvedValue([...skates, createdSkate])
+    getAllStorageLocations.mockResolvedValue(updatedLocations)
+
+    const result = await system.addSkate(newSkateData)
+
+    expect(createSkate).toHaveBeenCalledOnce()
+    expect(createSkate).toHaveBeenCalledWith(newSkateData)
+
+    expect(getAllSkates).toHaveBeenCalledOnce()
+    expect(getAllStorageLocations).toHaveBeenCalledOnce()
+
+    expect(result).toEqual({
+      ok: true,
+      result: createdSkate,
+    })
+
+    expect(system.skates.value).toEqual([...skates, createdSkate])
+    expect(system.storageLocations.value).toEqual(updatedLocations)
+    expect(system.totalPairs.value).toBe(13)
+    expect(system.availablePairs.value).toBe(13)
+    expect(system.success.value)
+      .toBe('Schlittschuhe erfolgreich hinzugefügt!')
+
+    expect(system.error.value).toBe('')
+  })
+
+  // Fehlgeschlagene Bestandserfassung ohne erneutes Laden behandeln
+  it('behandelt Fehler beim Hinzufügen eines Schlittschuhbestands', async () => {
+    createSkate.mockRejectedValue(
+      new Error('Schlittschuhe existieren bereits im Regalfach.')
+    )
+
+    const result = await system.addSkate(newSkateData)
+
+    expect(result).toEqual({
+      ok: false,
+      result: null,
+    })
+
+    expect(system.error.value)
+      .toBe('Schlittschuhe existieren bereits im Regalfach.')
+
+    expect(system.success.value).toBe('')
+    expect(getAllSkates).not.toHaveBeenCalled()
+    expect(getAllStorageLocations).not.toHaveBeenCalled()
+  })
+
+  // Erfolgreiche Speicherung trotz nachfolgendem Ladefehler bestätigen
+  it('unterscheidet erfolgreiche Speicherung und fehlgeschlagene Datenaktualisierung', async () => {
+    createSkate.mockResolvedValue(createdSkate)
+    getAllSkates.mockResolvedValue([...skates, createdSkate])
+
+    getAllStorageLocations.mockRejectedValue(
+      new Error('Lagerorte konnten nicht geladen werden.')
+    )
+
+    const result = await system.addSkate(newSkateData)
+
+    expect(result).toEqual({
+      ok: true,
+      result: createdSkate,
+    })
+
+    expect(system.success.value)
+      .toBe('Schlittschuhe erfolgreich hinzugefügt!')
+
+    expect(system.error.value).toBe(
+      'Speichern erfolgreich, aber die Anzeige konnte nicht aktualisiert werden: Lagerorte konnten nicht geladen werden.'
+    )
+  })
+
+  // Erfolgs- und Fehlermeldungen beim Schließen zurücksetzen
+  it('setzt die Benachrichtigungen zurück', () => {
     system.error.value = 'Testfehlermeldung'
+    system.success.value = 'Testerfolgsmeldung'
 
     system.closeToast()
 
     expect(system.error.value).toBe('')
+    expect(system.success.value).toBe('')
+  })
+
+  // Erfolgsmeldungen nach sechs Sekunden automatisch ausblenden
+  it('blendet Erfolgsmeldungen automatisch aus', async () => {
+    vi.useFakeTimers()
+
+    system.success.value = 'Testerfolgsmeldung'
+
+    // Ausführung des Vue-Watchers abwarten
+    await nextTick()
+
+    vi.advanceTimersByTime(5999)
+    expect(system.success.value).toBe('Testerfolgsmeldung')
+
+    vi.advanceTimersByTime(1)
+    expect(system.success.value).toBe('')
   })
 })

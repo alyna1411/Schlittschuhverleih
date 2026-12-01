@@ -1,4 +1,3 @@
-/* Manrope-Schriftart */
 @import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap");
 
 /* =========================================
@@ -26,9 +25,29 @@ body {
   min-width: 320px;
 }
 
-button {
+/* Einheitliche Schriftart für Bedienelemente */
+button,
+input,
+select {
   font: inherit;
+}
+
+button {
   cursor: pointer;
+}
+
+/* Deaktivierte Bedienelemente visuell kennzeichnen */
+button:disabled,
+input:disabled,
+select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Sichtbare Fokusmarkierung bei Tastaturbedienung */
+button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 3px;
 }
 
 h1, h2, p {
@@ -64,6 +83,7 @@ h1, h2, p {
   z-index: 100;
 }
 
+/* Markenname und Logo */
 .navbar-brand {
   display: flex;
   align-items: center;
@@ -88,6 +108,7 @@ h1, h2, p {
   color: #ffffff;
 }
 
+/* Hauptnavigation */
 .navbar-nav {
   display: flex;
   align-items: center;
@@ -118,10 +139,16 @@ h1, h2, p {
   background: #294b6d;
 }
 
+/* Aktiven Navigationsbereich hervorheben */
 .nav-link.active {
   background: #3b8ac8;
   color: white;
   font-weight: 700;
+}
+
+/* Kontrastreiche Fokusmarkierung auf dunklem Hintergrund */
+.nav-link:focus-visible {
+  outline-color: #a5d8ff;
 }
 
 /* Regalübersicht rechts mit Abstand zu den anderen Links */
@@ -140,6 +167,7 @@ h1, h2, p {
   padding: 28px;
 }
 
+/* Seitenüberschriften */
 .page-header {
   margin-bottom: 24px;
 }
@@ -161,6 +189,7 @@ h1, h2, p {
 ========================================= */
 
 /* Gemeinsames Erscheinungsbild */
+.stat-card,
 .panel {
   background: white;
   border: 1px solid #d9dee7;
@@ -168,12 +197,97 @@ h1, h2, p {
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
 }
 
+/* Zwei Kennzahlen nebeneinander */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+/* Kennzahlen können als Buttons verwendet werden */
+.stat-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+
+  width: 100%;
+  min-width: 0;
+  min-height: 105px;
+  padding: 20px 22px 20px 72px;
+
+  text-align: left;
+  color: inherit;
+}
+
+/* Statussymbol der Kennzahlen */
+.stat-card::before {
+  position: absolute;
+  left: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+
+  background: #edf1f6;
+  color: #193653;
+  font-size: 22px;
+}
+
+/* Kennzahl: Gesamtbestand */
+.stat-card:nth-child(1)::before {
+  content: "▤";
+}
+
+/* Kennzahl: Verfügbare Schlittschuhpaare */
+.stat-card:nth-child(2) {
+  background: #eaf4ff;
+  border-color: #b8d6fa;
+}
+
+.stat-card:nth-child(2)::before {
+  content: "✓";
+  background: #d2e7ff;
+  color: #1260ad;
+}
+
+/* Beschriftung und Wert einer Kennzahl */
+.stat-card span {
+  font-size: 14px;
+  color: #475569;
+}
+
+.stat-card strong {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #172b46;
+}
+
+/* Interaktion mit den Kennzahlen hervorheben */
+.stat-card:hover {
+  box-shadow: 0 0 0 2px rgba(59, 138, 200, 0.25);
+}
+
+/* Inhaltskarten */
 .panel {
   display: flex;
   flex-direction: column;
   min-width: 0;
-
   overflow: hidden;
+}
+
+/* Abstand zwischen aufeinanderfolgenden Inhaltskarten */
+.panel + .panel {
+  margin-top: 22px;
 }
 
 .panel-header {
@@ -199,11 +313,12 @@ h1, h2, p {
    ERGÄNZUNGEN: SEITENÜBERSICHTEN
 ========================================= */
 
-/* Zusammengefasste Kapazitäten der Regale A, B und C. */
-.storage-capacity-panel {
-  margin-bottom: 22px;
+/* Abstand zur fixierten Navbar beim Scrollen zur Bestandstabelle */
+#bestand {
+  scroll-margin-top: 130px;
 }
 
+/* Zusammengefasste Kapazitäten der Regale A, B und C */
 .shelf-capacity-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -220,6 +335,359 @@ h1, h2, p {
 }
 
 .shelf-capacity-item small {
+  color: #64748b;
+  font-size: 12px;
+}
+
+/* =========================================
+   7. FORMULARE
+========================================= */
+
+/* Beschriftung und Eingabefeld nebeneinander anordnen */
+.form-group {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 12px;
+}
+
+.form-group label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Einheitliches Erscheinungsbild der Eingabefelder */
+.form-group input,
+.form-group select {
+  min-width: 0;
+  width: 100%;
+
+  padding: 10px 12px;
+
+  background: #fff;
+  color: #172b46;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+
+/* Aktives Eingabefeld hervorheben */
+input:focus,
+select:focus {
+  outline: 2px solid #3b8ac8;
+  outline-offset: 1px;
+  border-color: #3b8ac8;
+  box-shadow: 0 0 0 3px rgba(59, 138, 200, 0.12);
+}
+
+/* Ungültiges Regalfachfeld kennzeichnen */
+.form-group input[aria-invalid="true"] {
+  border-color: #dc2626;
+}
+
+/* =========================================
+   8. BUTTONS
+========================================= */
+
+/* Gemeinsames Erscheinungsbild der Aktionsbuttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  padding: 10px 14px;
+
+  border: 1px solid transparent;
+  border-radius: 6px;
+
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+
+/* Blau: Primäre Aktion */
+.btn-primary {
+  background: #3289cc;
+  color: white;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #246da8;
+}
+
+/* Grau: Sekundäre Aktion */
+.btn-secondary {
+  background: #e4e7eb;
+  border-color: #ccd3db;
+  color: #334155;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: #d3d9e1;
+}
+
+/* Kompakte Buttons */
+.btn-small {
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+/* Buttons über die ganze Kartenbreite */
+.btn-full {
+  width: 100%;
+  margin-top: 18px;
+}
+
+/* =========================================
+   9. FILTERFUNKTION (SCHLITTSCHUHBESTAND)
+========================================= */
+
+.inventory-filters {
+  margin-bottom: 14px;
+}
+
+/* Filterbutton und Anzahl der angezeigten Einträge */
+.inventory-filter-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.inventory-filter-count {
+  color: #64748b;
+  font-size: 13px;
+}
+
+/* Ausklappbarer Filterbereich */
+.inventory-filter-fields {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  margin-top: 14px;
+  padding: 14px;
+
+  background: #f5f8fc;
+  border: 1px solid #d9dee7;
+  border-radius: 8px;
+}
+
+/* Einzelne Filterfelder */
+.inventory-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 150px;
+  min-width: 130px;
+}
+
+.inventory-filter-group label {
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.inventory-filter-group select {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+
+  background: white;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+
+  color: #172b46;
+  font-size: 13px;
+}
+
+/* Zurücksetzen-Button */
+.inventory-filter-fields > .btn {
+  min-height: 38px;
+}
+
+/* =========================================
+   10. TABELLEN
+========================================= */
+
+/* Horizontales Scrollen auf den Tabellenbereich begrenzen */
+.table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #d9dee7;
+  border-radius: 7px;
+}
+
+/* Grundlayout der Bestandstabelle */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+
+/* Tabellenüberschriften */
+.data-table th {
+  padding: 12px 10px;
+
+  background: #edf0f4;
+  color: #334155;
+
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Tabellenzellen */
+.data-table td {
+  padding: 11px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: middle;
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.data-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+/* Nativer Button zum Öffnen der Bildvorschau */
+.skate-thumbnail-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  cursor: zoom-in;
+}
+
+/* Kleine Produktbilder im Schlittschuhbestand */
+.skate-thumbnail {
+  display: block;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border-radius: 5px;
+}
+
+/* Verfügbare Schlittschuhpaare hervorheben */
+.availability {
+  display: inline-block;
+  min-width: 32px;
+  padding: 5px 8px;
+
+  background: #e0f4e6;
+  border-radius: 7px;
+
+  color: #166534;
+  text-align: center;
+  font-weight: 700;
+}
+
+/* Keine verfügbaren Schlittschuhpaare */
+.availability.empty {
+  background: #fce8e8;
+  color: #b91c1c;
+}
+
+/* Hinweis bei leerem Bestand oder fehlenden Filterergebnissen */
+.empty-message {
+  margin: 0;
+  padding: 12px 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.table-wrapper > .empty-message {
+  padding: 14px;
+}
+
+/* Sortierbare Tabellenüberschriften */
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  padding: 0;
+  background: transparent;
+  border: none;
+
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sort-button:hover {
+  color: #3289cc;
+}
+
+.sort-button span {
+  font-size: 16px;
+}
+
+/* =========================================
+   11. BILDVORSCHAU: SCHLITTSCHUHE
+========================================= */
+
+/* Nativer modaler Dialog zur vergrößerten Bildansicht */
+.skate-preview-dialog {
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+
+  background: white;
+  color: #172b46;
+  border: none;
+  border-radius: 12px;
+
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.25);
+}
+
+/* Abgedunkelter Hintergrund des Dialogs */
+.skate-preview-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+/* Inhalt der Bildvorschau */
+.skate-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  text-align: center;
+}
+
+/* Schließen-Button rechts ausrichten */
+.skate-preview > .btn {
+  align-self: flex-end;
+}
+
+/* Vergrößertes Schlittschuhbild */
+.skate-preview img {
+  display: block;
+  width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+}
+
+/* Beschreibung des dargestellten Schlittschuhmodells */
+.skate-preview p {
+  margin: 0;
   color: #64748b;
   font-size: 12px;
 }
@@ -251,6 +719,16 @@ h1, h2, p {
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
 
   animation: toast-slide-in 0.25s ease-out;
+}
+
+/* Erfolg */
+.toast-success {
+  border-left-color: #16a34a;
+}
+
+.toast-success .toast-icon {
+  background: #dcfce7;
+  color: #15803d;
 }
 
 /* Fehler */
@@ -389,15 +867,24 @@ h1, h2, p {
   gap: 12px;
 }
 
+/* Einheitliches Erscheinungsbild für native Buttons und Anzeigeelemente */
 .storage-slot {
+  display: block;
+  width: 100%;
   min-width: 0;
   padding: 16px;
+
   border: 1px solid #dbe3ed;
   border-radius: 10px;
   background: #fff;
+
+  color: inherit;
+  text-align: left;
 }
 
+/* Aktuelle Belegung des Regalfachs */
 .storage-count {
+  display: block;
   margin: 12px 0;
   font-size: 24px;
   font-weight: 700;
@@ -406,6 +893,7 @@ h1, h2, p {
 
 /* Fortschrittsbalken für die Regalfachbelegung */
 .storage-progress {
+  display: block;
   height: 7px;
   overflow: hidden;
   border-radius: 20px;
@@ -415,6 +903,7 @@ h1, h2, p {
 
 /* Gelb: teilweise belegtes Regalfach */
 .storage-progress-fill {
+  display: block;
   height: 100%;
   border-radius: inherit;
   background: #e0a53c;
@@ -450,16 +939,110 @@ h1, h2, p {
   background: #e0a53c;
 }
 
+/* Anzeige und Auswahlbutton des Regalfachfelds */
+.storage-picker-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Schreibgeschützte Anzeige des ausgewählten Regalfachs */
+.storage-picker-control input {
+  flex: 0 0 64px;
+  width: 64px;
+  min-width: 0;
+  padding: 10px 4px;
+  text-align: center;
+}
+
+.storage-picker-display {
+  background: #f5f8fc;
+  cursor: default;
+  user-select: none;
+}
+
+/* Auswahlbutton nutzt den verbleibenden Platz */
+.storage-picker-control button {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Validierungsmeldung unterhalb der Regalfachauswahl */
+.storage-validation-error {
+  grid-column: 2;
+  margin: 0;
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Hinweise und Abbruchbutton im Auswahlmodus */
+.storage-selection-guide {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.storage-selection-guide p {
+  margin: 0;
+}
+
+/* Geeignete Regalfächer visuell hervorheben */
+.storage-slot--selectable {
+  cursor: pointer;
+  outline-offset: 2px;
+}
+
+.storage-slot--selectable:hover,
+.storage-slot--selectable:focus-visible {
+  outline: 2px solid #2563eb;
+}
+
+/* Ungeeignete Regalfächer visuell abschwächen */
+.storage-slot--unavailable {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Hinweis zur Eignung des Regalfachs */
+.storage-slot-choice {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+}
+
 /* =========================================
    16. RESPONSIVE DESIGN
 ========================================= */
 
+/* Innenabstände bei kleineren Desktop-Bildschirmen reduzieren */
 @media (max-width: 1250px) {
   .main-content {
     padding: 20px;
   }
 }
 
+/* Kennzahlen auf mittelgroßen Bildschirmen kompakter darstellen */
+@media (max-width: 900px) {
+  .stats-grid {
+    gap: 10px;
+  }
+
+  .stat-card {
+    padding: 16px;
+    min-height: 85px;
+  }
+
+  .stat-card::before {
+    display: none;
+  }
+}
+
+/* Layout für Tablets und Smartphones */
 @media (max-width: 700px) {
   .navbar {
     flex-direction: column;
@@ -499,31 +1082,63 @@ h1, h2, p {
     font-size: 25px;
   }
 
+  /* Kennzahlen untereinander darstellen */
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Beschriftung und Eingabefeld untereinander anordnen */
+  .form-group {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .storage-validation-error {
+    grid-column: 1;
+  }
+
+  /* Horizontales Scrollen der Bestandstabelle ermöglichen */
+  .data-table {
+    min-width: 680px;
+  }
+
+  /* Filterfelder untereinander darstellen */
+  .inventory-filter-fields {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .inventory-filter-group {
+    width: 100%;
+    min-width: 0;
+    flex: none;
+  }
+
+  .inventory-filter-fields > .btn {
+    width: 100%;
+  }
+
   /* Regalkapazitäten untereinander darstellen */
   .shelf-capacity-grid {
     grid-template-columns: 1fr;
     gap: 16px;
   }
-}
 
-/* Toast-Benachrichtigungen */
-@media (max-width: 700px) {
+  /* Toast-Benachrichtigungen an Bildschirmbreite anpassen */
   .toast-notification {
     top: 12px;
     right: 12px;
     width: calc(100vw - 24px);
     max-width: none;
   }
-}
 
-/* Animation bei reduzierter Bewegung deaktivieren */
-@media (prefers-reduced-motion: reduce) {
-  .toast-notification {
-    animation: none;
+  /* Abstand zur Navbar beim Scrollen berücksichtigen */
+  #bestand {
+    scroll-margin-top: 160px;
   }
 }
 
-/* Regalübersicht */
+/* Regalübersicht zweispaltig darstellen */
 @media (max-width: 600px) {
   .storage-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -534,13 +1149,38 @@ h1, h2, p {
   }
 }
 
+/* Layout für kleine Smartphones */
 @media (max-width: 400px) {
   .brand-text {
     font-size: 14px;
     letter-spacing: 0.8px;
   }
 
+  /* Regalübersicht einspaltig darstellen */
   .storage-grid {
     grid-template-columns: 1fr;
+  }
+
+  /* Regalfachauswahl an die verfügbare Breite anpassen */
+  .storage-picker-control button {
+    padding: 10px 6px;
+    font-size: 12px;
+  }
+}
+
+/* Animationen bei reduzierter Bewegung deaktivieren */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .toast-notification {
+    animation: none;
+  }
+
+  .nav-link,
+  .btn,
+  .storage-progress-fill {
+    transition: none;
   }
 }

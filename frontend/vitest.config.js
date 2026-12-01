@@ -13,6 +13,7 @@ export default defineConfig({
       vitest: fileURLToPath(import.meta.resolve('vitest')),
       '@vue/test-utils': fileURLToPath(import.meta.resolve('@vue/test-utils')),
       vue: fileURLToPath(import.meta.resolve('vue')),
+      'vue-router': fileURLToPath(import.meta.resolve('vue-router')),
     },
   },
 

@@ -1,25 +1,50 @@
 <script setup>
 import { computed, ref } from 'vue'
 
+// Lagerorte und Einstellungen für die Regalfachauswahl
 const props = defineProps({
   locations: { type: Array, default: () => [] },
+  selectionMode: { type: Boolean, default: false },
+  requiredCapacity: { type: Number, default: 1 },
 })
 
+const emit = defineEmits(['choose-location'])
+
+// Aktuell angezeigtes Regal und verfügbare Regale
 const selectedShelf = ref('A')
 const shelves = ['A', 'B', 'C']
 
+// Regalfächer des ausgewählten Regals filtern und sortieren
 const visibleLocations = computed(() => props.locations
   .filter(location => location.code.startsWith(selectedShelf.value))
   .sort((a, b) => a.code.localeCompare(b.code)))
 
+// Anzahl belegter Slots im ausgewählten Regal berechnen
 const occupiedTotal = computed(() =>
   visibleLocations.value.reduce((sum, l) => sum + l.occupiedPairs, 0)
 )
 
+// Maximale Kapazität des ausgewählten Regals berechnen
 const capacityTotal = computed(() =>
   visibleLocations.value.reduce((sum, l) => sum + l.maxCapacity, 0)
 )
 
+// Prüfen, ob ein Regalfach für die Bestandserfassung geeignet ist
+function canSelect(location) {
+  return props.selectionMode &&
+    Number.isInteger(props.requiredCapacity) &&
+    props.requiredCapacity >= 1 &&
+    location.freeCapacity >= props.requiredCapacity
+}
+
+// Geeignetes Regalfach an die übergeordnete Komponente weitergeben
+function chooseLocation(location) {
+  if (canSelect(location)) {
+    emit('choose-location', location.code)
+  }
+}
+
+// Belegungsstatus eines Regalfachs bestimmen
 function status(location) {
   if (location.occupiedPairs >= location.maxCapacity) return 'full'
   if (location.occupiedPairs === 0) return 'empty'
@@ -29,17 +54,17 @@ function status(location) {
 
 <template>
   <div class="storage-overview">
+    <!-- Navigation zwischen den Regalen -->
     <div
       class="storage-tabs"
-      role="tablist"
+      role="group"
       aria-label="Regal auswählen"
     >
       <button
         v-for="shelf in shelves"
         :key="shelf"
         type="button"
-        role="tab"
-        :aria-selected="selectedShelf === shelf"
+        :aria-pressed="selectedShelf === shelf"
         :class="{ active: selectedShelf === shelf }"
         @click="selectedShelf = shelf"
       >
@@ -47,6 +72,7 @@ function status(location) {
       </button>
     </div>
 
+    <!-- Zusammenfassung der Kapazität des ausgewählten Regals -->
     <div class="storage-summary">
       <strong>Regal {{ selectedShelf }}</strong>
       <span>
@@ -54,26 +80,42 @@ function status(location) {
       </span>
     </div>
 
+    <!-- Regalfächer des ausgewählten Regals -->
     <div class="storage-grid">
-      <div
+      <component
+        :is="selectionMode ? 'button' : 'div'"
         v-for="location in visibleLocations"
         :key="location.id"
+        :type="selectionMode ? 'button' : undefined"
+        :disabled="selectionMode ? !canSelect(location) : undefined"
         class="storage-slot"
-        :class="`storage-slot--${status(location)}`"
+        :class="[
+          `storage-slot--${status(location)}`,
+          {
+            'storage-slot--selectable': canSelect(location),
+            'storage-slot--unavailable':
+              selectionMode && !canSelect(location),
+          },
+        ]"
+        @click="chooseLocation(location)"
       >
+        <!-- Regalfachcode und visueller Belegungsindikator -->
         <div class="storage-slot-header">
           <strong>{{ location.code }}</strong>
           <span
             class="storage-indicator"
             :class="`storage-indicator--${status(location)}`"
+            aria-hidden="true"
           ></span>
         </div>
 
+        <!-- Aktuelle Belegung und maximale Kapazität -->
         <div class="storage-count">
           {{ location.occupiedPairs }}/{{ location.maxCapacity }}
         </div>
 
-        <div class="storage-progress">
+        <!-- Visuelle Darstellung der Regalfachbelegung -->
+        <div class="storage-progress" aria-hidden="true">
           <div
             class="storage-progress-fill"
             :style="{
@@ -88,16 +130,29 @@ function status(location) {
           ></div>
         </div>
 
+        <!-- Freie Lagerkapazität anzeigen -->
         <span class="storage-free">
           {{
-            location.freeCapacity === 0
+            location.freeCapacity <= 0
               ? 'Voll'
               : location.occupiedPairs === 0
                 ? `Leer · ${location.freeCapacity} Slot(s) frei`
                 : `${location.freeCapacity} Slot(s) frei`
           }}
         </span>
-      </div>
+
+        <!-- Eignung des Regalfachs im Auswahlmodus anzeigen -->
+        <span
+          v-if="selectionMode"
+          class="storage-slot-choice"
+        >
+          {{
+            canSelect(location)
+              ? 'Dieses Regalfach wählen'
+              : 'Nicht genügend freie Slots'
+          }}
+        </span>
+      </component>
     </div>
   </div>
 </template>

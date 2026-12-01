@@ -16,6 +16,8 @@ Trennung der Verantwortlichkeiten.
 ### Schlittschuhverwaltung (teilweise geplant)
 
 - Erfassung und Anzeige von Schlittschuhbeständen
+- Übersicht der Gesamtbestände und verfügbaren Schlittschuhe
+- Filterung und Sortierung von Beständen
 - Änderung von Bestandsmengen
 - Wechsel von Lagerorten
 - Löschen von Bestandseinträgen
@@ -34,7 +36,9 @@ Trennung der Verantwortlichkeiten.
 ### Lagerverwaltung (implementiert)
 
 - Anzeige vorhandener Lagerorte
-- Verwaltung der Lagerkapazitäten
+- Übersicht über belegte und freie Lagerkapazitäten
+- Kapazitätsabhängige Regalfachauswahl bei der Bestandserfassung
+- Automatische Aktualisierung der Lagerkapazitäten
 
 
 ## 🛠️ Technologie-Stack
@@ -109,9 +113,9 @@ Schlittschuhverleih/
 │   ├── Domain/
 │   │   ├── Entities/
 │   │   │   ├── Skate.cs
-│   │       ├── SkateRules.cs
 │   │   │   └── StorageLocation.cs
 │   │   └── Rules/
+│   │       ├── SkateRules.cs
 │   │       └── StorageRules.cs
 │   ├── Infrastructure/
 │   │   ├── Api/
@@ -122,7 +126,7 @@ Schlittschuhverleih/
 │   │   │   ├── Migrations/
 │   │   │   ├── Seed/
 │   │   │   │   └── StorageLocationSeeder.cs
-│   │   │   └── SkateDbContext.cs
+│   │   │   ├── SkateDbContext.cs
 │   │   │   └── UnitOfWork.cs
 │   │   └── Repositories/
 │   │       ├── SkateRepository.cs
@@ -146,6 +150,8 @@ Schlittschuhverleih/
 │   │   ├── features/
 │   │   │   ├── rentals/
 │   │   │   ├── skates/
+│   │   │   │   ├── SkateForm.vue
+│   │   │   │   └── SkateList.vue
 │   │   │   └── storage/
 │   │   │       └── StorageOverview.vue
 │   │   ├── layouts/
@@ -155,9 +161,10 @@ Schlittschuhverleih/
 │   │   │   └── index.js
 │   │   ├── services/
 │   │   │   ├── httpClient.js
+│   │   │   ├── skateApi.js
 │   │   │   └── storageApi.js
 │   │   ├── views/
-│   │   │   ├── DashboardView.vue
+│   │   │   ├── SkatesView.vue
 │   │   │   └── StorageView.vue
 │   │   ├── App.vue
 │   │   ├── main.js
@@ -188,9 +195,10 @@ Schlittschuhverleih/
 
 Zur automatisierten Qualitätssicherung werden folgende Testframeworks eingesetzt:
 
-- **xUnit** – Backend-Tests
-- **Vitest** – Frontend-Tests
-- **Playwright** – End-to-End-Tests
+- **xUnit**
+- **Vitest**
+- **Vue Test Utils**
+- **Playwright**
 
 ### Backend-Tests ausführen
 

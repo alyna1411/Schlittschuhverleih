@@ -1,0 +1,107 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { apiRequest } from '../../../../frontend/src/services/httpClient.js'
+import {
+  getAllSkates,
+  createSkate,
+} from '../../../../frontend/src/services/skateApi.js'
+
+// Zentralen HTTP-Client durch einen Mock ersetzen
+vi.mock('../../../../frontend/src/services/httpClient.js', () => ({
+  apiRequest: vi.fn(),
+}))
+
+// Mock-Funktionen vor jedem Test zurücksetzen
+beforeEach(() => {
+  vi.resetAllMocks()
+})
+
+describe('skateApi', () => {
+  // Vorhandene Schlittschuhbestände über den korrekten API-Endpunkt abrufen
+  it('ruft alle Schlittschuhbestände ab', async () => {
+    const skates = [
+      {
+        id: 1,
+        type: 'Eiskunstlauf',
+        category: 'Damen',
+        color: 'Weiß',
+        size: 38,
+        totalQuantity: 4,
+        availableQuantity: 4,
+        storageLocation: 'A1.1',
+      },
+    ]
+
+    apiRequest.mockResolvedValue(skates)
+
+    const result = await getAllSkates()
+
+    expect(apiRequest).toHaveBeenCalledOnce()
+    expect(apiRequest).toHaveBeenCalledWith('/skates')
+    expect(result).toEqual(skates)
+  })
+
+  // Neue Schlittschuhe mittels POST und serialisierten Formulardaten anlegen
+  it('erstellt einen neuen Schlittschuhbestand', async () => {
+    const data = {
+      type: 'Eishockey',
+      category: 'Herren',
+      color: 'Rot',
+      size: 42,
+      quantity: 3,
+      storageLocation: 'A1.3',
+    }
+
+    const createdSkate = {
+      id: 2,
+      type: 'Eishockey',
+      category: 'Herren',
+      color: 'Rot',
+      size: 42,
+      totalQuantity: 3,
+      availableQuantity: 3,
+      storageLocation: 'A1.3',
+    }
+
+    apiRequest.mockResolvedValue(createdSkate)
+
+    const result = await createSkate(data)
+
+    expect(apiRequest).toHaveBeenCalledOnce()
+    expect(apiRequest).toHaveBeenCalledWith('/skates', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    })
+    expect(result).toEqual(createdSkate)
+  })
+
+  // Fehler beim Abrufen der Schlittschuhbestände weitergeben
+  it('gibt Fehler beim Abrufen der Schlittschuhbestände weiter', async () => {
+    apiRequest.mockRejectedValue(
+      new Error('Schlittschuhbestände konnten nicht geladen werden.')
+    )
+
+    await expect(getAllSkates()).rejects.toThrow(
+      'Schlittschuhbestände konnten nicht geladen werden.'
+    )
+  })
+
+  // Fachliche Fehlermeldungen bei der Bestandserfassung weitergeben
+  it('gibt Fehler beim Erstellen eines Schlittschuhbestands weiter', async () => {
+    const data = {
+      type: 'Eiskunstlauf',
+      category: 'Damen',
+      color: 'Weiß',
+      size: 38,
+      quantity: 1,
+      storageLocation: 'A1.1',
+    }
+
+    apiRequest.mockRejectedValue(
+      new Error('Schlittschuhe existieren bereits im Regalfach.')
+    )
+
+    await expect(createSkate(data)).rejects.toThrow(
+      'Schlittschuhe existieren bereits im Regalfach.'
+    )
+  })
+})

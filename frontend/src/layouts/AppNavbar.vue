@@ -13,19 +13,36 @@ const emit = defineEmits(['select-section'])
 
 <template>
   <header class="navbar">
+    <!-- Markenname und Logo -->
     <div class="navbar-brand">
-      <span class="brand-icon">❄</span>
+      <span class="brand-icon" aria-hidden="true">❄</span>
       <span class="brand-text">Schlittschuhverleih</span>
     </div>
 
+    <!-- Hauptnavigation der Anwendung -->
     <nav class="navbar-nav" aria-label="Hauptnavigation">
+      <!-- Navigation zum Schlittschuhbestand -->
+      <button
+        type="button"
+        class="nav-link"
+        :class="{ active: activeSection === 'bestand' }"
+        :aria-current="activeSection === 'bestand' ? 'page' : undefined"
+        @click="emit('select-section', 'bestand')"
+      >
+        <span aria-hidden="true">⛸</span>
+        Schlittschuhbestand
+      </button>
+
+      <!-- Navigation zur Regalübersicht -->
       <button
         type="button"
         class="nav-link nav-link--storage"
         :class="{ active: activeSection === 'regale' }"
+        :aria-current="activeSection === 'regale' ? 'page' : undefined"
         @click="emit('select-section', 'regale')"
       >
-        ▤ Regalübersicht
+        <span aria-hidden="true">▤</span>
+        Regalübersicht
       </button>
     </nav>
   </header>
