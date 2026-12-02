@@ -196,6 +196,209 @@ public class SkateApiTests
             problem.Detail);
     }
 
+        // Bestand über die API erhöhen oder reduzieren
+    [Theory]
+    [InlineData(2, "increase", 6)]
+    [InlineData(2, "decrease", 2)]
+    public async Task UpdateQuantity_ShouldSaveAndReturnUpdatedSkate(
+        int amount,
+        string action,
+        int expectedQuantity)
+    {
+        // Arrange
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var created = await CreateTestSkateAsync(client);
+
+        var dto = new UpdateSkateQuantityDto
+        {
+            Amount = amount,
+            Action = action
+        };
+
+        // Act
+        var response = await client.PatchAsJsonAsync(
+            $"/api/skates/{created.Id}/quantity", dto);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var updated = await response.Content
+            .ReadFromJsonAsync<SkateResponseDto>();
+
+        Assert.NotNull(updated);
+        Assert.Equal(created.Id, updated.Id);
+        Assert.Equal(created.Type, updated.Type);
+        Assert.Equal(created.Category, updated.Category);
+        Assert.Equal(created.Color, updated.Color);
+        Assert.Equal(created.Size, updated.Size);
+        Assert.Equal(created.StorageLocation, updated.StorageLocation);
+        Assert.Equal(expectedQuantity, updated.TotalQuantity);
+        Assert.Equal(expectedQuantity, updated.AvailableQuantity);
+
+        // Gespeicherte Bestandsänderung erneut über die API überprüfen
+        var getResponse = await client.GetAsync("/api/skates");
+
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+
+        var skates = await getResponse.Content
+            .ReadFromJsonAsync<List<SkateResponseDto>>();
+
+        Assert.NotNull(skates);
+
+        var saved = Assert.Single(skates);
+
+        Assert.Equal(created.Id, saved.Id);
+        Assert.Equal(expectedQuantity, saved.TotalQuantity);
+        Assert.Equal(expectedQuantity, saved.AvailableQuantity);
+    }
+
+    // Fachlich unzulässige Bestandsänderungen über die API ablehnen
+    [Theory]
+    [InlineData(7, "increase",
+        "Das Regalfach hat nicht genügend freie Slots.")]
+    [InlineData(4, "decrease",
+        "Die Menge kann nicht reduziert werden. " +
+        "Mindestens ein Paar muss im Gesamtbestand bleiben " +
+        "und die Reduktionsmenge darf den verfügbaren " +
+        "Bestand nicht überschreiten.")]
+    public async Task UpdateQuantity_ShouldRejectQuantityConflict(
+        int amount,
+        string action,
+        string expectedDetail)
+    {
+        // Arrange
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var created = await CreateTestSkateAsync(client);
+
+        var dto = new UpdateSkateQuantityDto
+        {
+            Amount = amount,
+            Action = action
+        };
+
+        // Act
+        var response = await client.PatchAsJsonAsync(
+            $"/api/skates/{created.Id}/quantity", dto);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+
+        var problem = await response.Content
+            .ReadFromJsonAsync<ProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(409, problem.Status);
+        Assert.Equal("Bestandskonflikt", problem.Title);
+        Assert.Equal(expectedDetail, problem.Detail);
+
+        // Unveränderten Bestand nach abgelehnter Anfrage überprüfen
+        var getResponse = await client.GetAsync("/api/skates");
+
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+
+        var skates = await getResponse.Content
+            .ReadFromJsonAsync<List<SkateResponseDto>>();
+
+        Assert.NotNull(skates);
+
+        var saved = Assert.Single(skates);
+
+        Assert.Equal(created.Id, saved.Id);
+        Assert.Equal(created.TotalQuantity, saved.TotalQuantity);
+        Assert.Equal(created.AvailableQuantity, saved.AvailableQuantity);
+    }
+
+    // Ungültige Bestandsänderungsdaten mittels DTO-Validierung ablehnen
+    [Theory]
+    [InlineData(0, "increase", "Amount")]
+    [InlineData(-1, "decrease", "Amount")]
+    [InlineData(1, "update", "Action")]
+    [InlineData(1, "", "Action")]
+    public async Task UpdateQuantity_ShouldRejectInvalidDto(
+        int amount,
+        string action,
+        string expectedField)
+    {
+        // Arrange
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var created = await CreateTestSkateAsync(client);
+
+        var dto = new UpdateSkateQuantityDto
+        {
+            Amount = amount,
+            Action = action
+        };
+
+        // Act
+        var response = await client.PatchAsJsonAsync(
+            $"/api/skates/{created.Id}/quantity", dto);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var problem = await response.Content
+            .ReadFromJsonAsync<ValidationProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(400, problem.Status);
+        Assert.Contains(expectedField, problem.Errors.Keys);
+    }
+
+    // Bestandsänderung bei unbekannter Schlittschuh-ID ablehnen
+    [Fact]
+    public async Task UpdateQuantity_ShouldReturnNotFound()
+    {
+        // Arrange
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var dto = new UpdateSkateQuantityDto
+        {
+            Amount = 1,
+            Action = "increase"
+        };
+
+        // Act
+        var response = await client.PatchAsJsonAsync(
+            "/api/skates/99999/quantity", dto);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+
+        var problem = await response.Content
+            .ReadFromJsonAsync<ProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(404, problem.Status);
+        Assert.Equal("Schlittschuhe nicht gefunden", problem.Title);
+        Assert.Equal(
+            "Schlittschuh-ID #99999 existiert nicht.",
+            problem.Detail);
+    }
+
+    // Vorhandenen Schlittschuhbestand für Bestandsänderungstests erstellen
+    private static async Task<SkateResponseDto> CreateTestSkateAsync(
+        HttpClient client)
+    {
+        var response = await client.PostAsJsonAsync(
+            "/api/skates", CreateValidDto());
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var created = await response.Content
+            .ReadFromJsonAsync<SkateResponseDto>();
+
+        Assert.NotNull(created);
+
+        return created;
+    }
+
     // Gültige Eingabedaten für die API-Tests bereitstellen
     private static CreateSkateDto CreateValidDto()
     {

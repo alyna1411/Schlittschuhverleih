@@ -97,7 +97,8 @@ Schlittschuhverleih/
 │   │   │   ├── Rentals/
 │   │   │   ├── Skates/
 │   │   │   │   ├── CreateSkateDto.cs
-│   │   │   │   └── SkateResponseDto.cs
+│   │   │   │   ├── SkateResponseDto.cs
+│   │   │   │   └── UpdateSkateQuantityDto.cs
 │   │   │   └── Storage/
 │   │   │       └── StorageLocationResponseDto.cs
 │   │   ├── Interfaces/

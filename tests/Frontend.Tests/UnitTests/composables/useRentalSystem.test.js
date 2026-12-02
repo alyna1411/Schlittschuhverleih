@@ -5,6 +5,7 @@ import { getAllStorageLocations } from '../../../../frontend/src/services/storag
 import {
   getAllSkates,
   createSkate,
+  updateSkateQuantity,
 } from '../../../../frontend/src/services/skateApi.js'
 
 // API-Aufrufe durch Mock-Funktionen ersetzen
@@ -15,6 +16,7 @@ vi.mock('../../../../frontend/src/services/storageApi.js', () => ({
 vi.mock('../../../../frontend/src/services/skateApi.js', () => ({
   getAllSkates: vi.fn(),
   createSkate: vi.fn(),
+  updateSkateQuantity: vi.fn(),
 }))
 
 let system
@@ -31,7 +33,8 @@ beforeEach(() => {
 
 // Reaktive Seiteneffekte, Timer und Mock-Funktionen zurücksetzen
 afterEach(() => {
-  scope.stop()
+  scope?.stop()
+  scope = undefined
   vi.useRealTimers()
   vi.resetAllMocks()
 })
@@ -348,6 +351,158 @@ describe('useRentalSystem', () => {
     expect(system.error.value).toBe(
       'Speichern erfolgreich, aber die Anzeige konnte nicht aktualisiert werden: Lagerorte konnten nicht geladen werden.'
     )
+  })
+
+  // Bestand erhöhen oder reduzieren und betroffene Anwendungsdaten aktualisieren
+  it.each([
+    [2, 'increase'],
+    [-2, 'decrease'],
+  ])('ändert einen Schlittschuhbestand erfolgreich um %s Paare', async (
+    change,
+    action,
+  ) => {
+    // Aktualisierte Bestandsdaten vorbereiten
+    const updatedSkate = {
+      ...skates[0],
+      totalQuantity: skates[0].totalQuantity + change,
+      availableQuantity: skates[0].availableQuantity + change,
+    }
+
+    const updatedSkates = skates.map(skate =>
+      skate.id === updatedSkate.id ? updatedSkate : skate
+    )
+
+    // Aktualisierte Regalfachkapazität vorbereiten
+    const updatedLocations = locations.map(location =>
+      location.code === updatedSkate.storageLocation
+        ? {
+            ...location,
+            occupiedPairs: location.occupiedPairs + change,
+            freeCapacity: location.freeCapacity - change,
+          }
+        : location
+    )
+
+    system.skates.value = skates
+    system.storageLocations.value = locations
+
+    updateSkateQuantity.mockResolvedValue(updatedSkate)
+    getAllSkates.mockResolvedValue(updatedSkates)
+    getAllStorageLocations.mockResolvedValue(updatedLocations)
+
+    const result = await system.updateQuantity(1, change)
+
+    // Korrekte Übersetzung der Mengenänderung in API-Daten überprüfen
+    expect(updateSkateQuantity).toHaveBeenCalledOnce()
+    expect(updateSkateQuantity).toHaveBeenCalledWith(1, {
+      amount: Math.abs(change),
+      action,
+    })
+
+    // Erneutes Laden der Bestands- und Lagerdaten überprüfen
+    expect(getAllSkates).toHaveBeenCalledOnce()
+    expect(getAllStorageLocations).toHaveBeenCalledOnce()
+
+    expect(result).toEqual({
+      ok: true,
+      result: updatedSkate,
+    })
+
+    expect(system.skates.value).toEqual(updatedSkates)
+    expect(system.storageLocations.value).toEqual(updatedLocations)
+
+    // Aktualisierte Kennzahlen und Regalkapazitäten überprüfen
+    expect(system.totalPairs.value).toBe(10 + change)
+    expect(system.availablePairs.value).toBe(10 + change)
+
+    expect(system.shelfCapacity.value).toEqual([
+      { shelf: 'A', occupied: 8 + change, maximum: 20 },
+      { shelf: 'B', occupied: 2, maximum: 10 },
+      { shelf: 'C', occupied: 0, maximum: 10 },
+    ])
+
+    expect(system.success.value)
+      .toBe('Bestand #1 erfolgreich angepasst!')
+
+    expect(system.error.value).toBe('')
+  })
+
+  // Fehlgeschlagene Bestandsänderung ohne erneutes Laden behandeln
+  it('behandelt Fehler bei einer Bestandsänderung', async () => {
+    system.skates.value = skates
+    system.storageLocations.value = locations
+
+    updateSkateQuantity.mockRejectedValue(
+      new Error('Das Regalfach hat nicht genügend freie Slots.')
+    )
+
+    const result = await system.updateQuantity(1, 8)
+
+    expect(result).toEqual({
+      ok: false,
+      result: null,
+    })
+
+    expect(system.error.value)
+      .toBe('Das Regalfach hat nicht genügend freie Slots.')
+
+    expect(system.success.value).toBe('')
+
+    // Keine Datenaktualisierung nach abgelehnter Bestandsänderung
+    expect(getAllSkates).not.toHaveBeenCalled()
+    expect(getAllStorageLocations).not.toHaveBeenCalled()
+
+    // Bisherige Bestands- und Lagerdaten unverändert erhalten
+    expect(system.skates.value).toEqual(skates)
+    expect(system.storageLocations.value).toEqual(locations)
+    expect(system.totalPairs.value).toBe(10)
+    expect(system.availablePairs.value).toBe(10)
+  })
+
+  // Erfolgreiche Bestandsänderung trotz nachfolgendem Ladefehler bestätigen
+  it('unterscheidet erfolgreiche Bestandsänderung und fehlgeschlagene Datenaktualisierung', async () => {
+    const updatedSkate = {
+      ...skates[0],
+      totalQuantity: 4,
+      availableQuantity: 4,
+    }
+
+    const updatedSkates = skates.map(skate =>
+      skate.id === updatedSkate.id ? updatedSkate : skate
+    )
+
+    system.skates.value = skates
+    system.storageLocations.value = locations
+
+    updateSkateQuantity.mockResolvedValue(updatedSkate)
+    getAllSkates.mockResolvedValue(updatedSkates)
+
+    getAllStorageLocations.mockRejectedValue(
+      new Error('Lagerorte konnten nicht geladen werden.')
+    )
+
+    const result = await system.updateQuantity(1, 1)
+
+    // Erfolgreiche Speicherung unabhängig vom Ladefehler bestätigen
+    expect(result).toEqual({
+      ok: true,
+      result: updatedSkate,
+    })
+
+    expect(system.success.value)
+      .toBe('Bestand #1 erfolgreich angepasst!')
+
+    expect(system.error.value).toBe(
+      'Speichern erfolgreich, aber die Anzeige konnte nicht aktualisiert werden: Lagerorte konnten nicht geladen werden.'
+    )
+
+    // Erfolgreich geladene Bestandsdaten übernehmen
+    expect(system.skates.value).toEqual(updatedSkates)
+    expect(system.totalPairs.value).toBe(11)
+    expect(system.availablePairs.value).toBe(11)
+
+    // Bisherige Lagerdaten bei fehlgeschlagenem Abruf erhalten
+    expect(system.storageLocations.value).toEqual(locations)
   })
 
   // Erfolgs- und Fehlermeldungen beim Schließen zurücksetzen

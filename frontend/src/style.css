@@ -437,6 +437,16 @@ select:focus {
   font-size: 12px;
 }
 
+/* Plus- und Minus-Buttons */
+.btn-icon {
+  width: 31px;
+  height: 31px;
+  flex-shrink: 0;
+  padding: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
 /* Buttons über die ganze Kartenbreite */
 .btn-full {
   width: 100%;
@@ -579,6 +589,26 @@ select:focus {
   height: 48px;
   object-fit: contain;
   border-radius: 5px;
+}
+
+/* Aktionsbuttons innerhalb einer Tabellenzelle anordnen */
+.table-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+/* Primäre Tabellenaktionen dezent hervorheben */
+.table-actions .btn-primary {
+  background: #d9ebff;
+  color: #185b9d;
+  border-color: #c5dfff;
+}
+
+/* Aktive primäre Tabellenaktionen beim Überfahren hervorheben */
+.table-actions .btn-primary:hover:not(:disabled) {
+  background: #c2dfff;
 }
 
 /* Verfügbare Schlittschuhpaare hervorheben */

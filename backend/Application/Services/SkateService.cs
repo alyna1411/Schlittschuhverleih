@@ -108,6 +108,72 @@ public class SkateService
         return ToResponseDto(skate, location.Code);
     }
 
+    // Bestand eines vorhandenen Schlittschuhs erhöhen oder reduzieren
+    public async Task<SkateResponseDto?> UpdateQuantityAsync(
+        int id,
+        UpdateSkateQuantityDto dto)
+    {
+        // Änderungsmenge und Änderungsart validieren
+        if (dto.Amount < 1 ||
+            (dto.Action != "increase" && dto.Action != "decrease"))
+        {
+            throw new ArgumentException(
+                "Ungültige Bestandsänderung.");
+        }
+
+        // Vorhandenen Bestand zur Änderung laden
+        var skate = await _skateRepository.GetByIdForUpdateAsync(id);
+
+        if (skate is null)
+            return null;
+
+        if (dto.Action == "increase")
+        {
+            // Regalfachkapazität vor der Bestandserhöhung prüfen
+            await EnsureStorageCapacityAsync(
+                skate.StorageLocationId,
+                dto.Amount,
+                skate.StorageLocationEntity.MaxCapacity);
+
+            // Integerüberlauf bei der Bestandserhöhung verhindern
+            if ((long)skate.TotalQuantity + dto.Amount > int.MaxValue ||
+                (long)skate.AvailableQuantity + dto.Amount > int.MaxValue)
+            {
+                throw new InvalidOperationException(
+                    "Die Bestandsmenge ist zu groß.");
+            }
+
+            // Gesamtbestand und verfügbaren Bestand erhöhen
+            skate.TotalQuantity += dto.Amount;
+            skate.AvailableQuantity += dto.Amount;
+        }
+        else
+        {
+            // Mindestbestand und verfügbare Menge prüfen
+            if (!StorageRules.CanReduceQuantity(
+                    skate.TotalQuantity,
+                    skate.AvailableQuantity,
+                    dto.Amount))
+            {
+                throw new InvalidOperationException(
+                    "Die Menge kann nicht reduziert werden. " +
+                    "Mindestens ein Paar muss im Gesamtbestand bleiben " +
+                    "und die Reduktionsmenge darf den verfügbaren " +
+                    "Bestand nicht überschreiten.");
+            }
+
+            // Gesamtbestand und verfügbaren Bestand reduzieren
+            skate.TotalQuantity -= dto.Amount;
+            skate.AvailableQuantity -= dto.Amount;
+        }
+
+        // Bestandsänderung speichern und aktualisierte Daten zurückgeben
+        await _unitOfWork.SaveChangesAsync();
+
+        return ToResponseDto(
+            skate, skate.StorageLocationEntity.Code);
+    }
+
     // Prüfen, ob ein Regalfach genügend zusätzliche Paare aufnehmen kann
     private async Task EnsureStorageCapacityAsync(
         int storageLocationId,

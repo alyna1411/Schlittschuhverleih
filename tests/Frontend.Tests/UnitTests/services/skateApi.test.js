@@ -3,6 +3,7 @@ import { apiRequest } from '../../../../frontend/src/services/httpClient.js'
 import {
   getAllSkates,
   createSkate,
+  updateSkateQuantity,
 } from '../../../../frontend/src/services/skateApi.js'
 
 // Zentralen HTTP-Client durch einen Mock ersetzen
@@ -104,4 +105,61 @@ describe('skateApi', () => {
       'Schlittschuhe existieren bereits im Regalfach.'
     )
   })
+
+  // Bestandsänderungen mittels PATCH und serialisierten Daten übermitteln
+  it.each([
+    ['increase', 2, 6],
+    ['decrease', 2, 2],
+  ])('ändert einen Schlittschuhbestand mittels %s', async (
+    action,
+    amount,
+    expectedQuantity,
+  ) => {
+    const data = {
+      amount,
+      action,
+    }
+
+    const updatedSkate = {
+      id: 1,
+      type: 'Eiskunstlauf',
+      category: 'Damen',
+      color: 'Weiß',
+      size: 38,
+      totalQuantity: expectedQuantity,
+      availableQuantity: expectedQuantity,
+      storageLocation: 'A1.1',
+    }
+
+    apiRequest.mockResolvedValue(updatedSkate)
+
+    const result = await updateSkateQuantity(1, data)
+
+    // Korrekten Endpunkt, HTTP-Methode und Anfrageinhalt überprüfen
+    expect(apiRequest).toHaveBeenCalledOnce()
+    expect(apiRequest).toHaveBeenCalledWith('/skates/1/quantity', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    })
+
+    // Aktualisierte Bestandsdaten unverändert zurückgeben
+    expect(result).toEqual(updatedSkate)
+  })
+
+  // Fachliche Fehlermeldungen bei Bestandsänderungen weitergeben
+  it('gibt Fehler bei einer Bestandsänderung weiter', async () => {
+    const data = {
+      amount: 1,
+      action: 'increase',
+    }
+
+    apiRequest.mockRejectedValue(
+      new Error('Das Regalfach hat nicht genügend freie Slots.')
+    )
+
+    await expect(updateSkateQuantity(1, data)).rejects.toThrow(
+      'Das Regalfach hat nicht genügend freie Slots.'
+    )
+  })
+
 })

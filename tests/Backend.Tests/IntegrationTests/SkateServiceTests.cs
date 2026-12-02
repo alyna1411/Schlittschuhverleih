@@ -375,4 +375,218 @@ public class SkateServiceTests
         Assert.Equal(3, result.AvailableQuantity);
         Assert.Equal("B2.3", result.StorageLocation);
     }
+
+        // Bestand erhöhen oder reduzieren und gespeicherte Mengen überprüfen
+    [Theory]
+    [InlineData(3, 3, "increase", 8, 6)]
+    [InlineData(3, 3, "decrease", 2, 0)]
+    [InlineData(5, 4, "decrease", 1, 1)]
+    public async Task UpdateQuantityAsync_ShouldSaveChangedQuantity(
+        int available,
+        int amount,
+        string action,
+        int expectedTotal,
+        int expectedAvailable)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareQuantityTestAsync(database, available);
+
+        var service = TestServiceFactory.CreateSkateService(
+            database.Context);
+
+        // Bestandsänderung über den Service durchführen
+        var result = await service.UpdateQuantityAsync(
+            id,
+            new UpdateSkateQuantityDto
+            {
+                Amount = amount,
+                Action = action
+            });
+
+        // Zurückgegebene Bestandsdaten überprüfen
+        Assert.NotNull(result);
+        Assert.Equal(id, result.Id);
+        Assert.Equal(expectedTotal, result.TotalQuantity);
+        Assert.Equal(expectedAvailable, result.AvailableQuantity);
+        Assert.Equal("A1.1", result.StorageLocation);
+
+        // Tatsächlich gespeicherte Bestandsmengen überprüfen
+        var saved = await database.Context.Skates
+            .AsNoTracking()
+            .SingleAsync(s => s.Id == id);
+
+        Assert.Equal(expectedTotal, saved.TotalQuantity);
+        Assert.Equal(expectedAvailable, saved.AvailableQuantity);
+
+        // Anzahl der ausgeliehenen Paare muss unverändert bleiben
+        Assert.Equal(
+            5 - available,
+            saved.TotalQuantity - saved.AvailableQuantity);
+
+        // Gesamtbelegung des Regalfachs einschließlich weiterer Bestände prüfen
+        Assert.Equal(
+            expectedTotal + 2,
+            await database.Context.Skates.SumAsync(s => s.TotalQuantity));
+    }
+
+    // Unzulässige Bestandsänderungen verhindern
+    [Theory]
+    [InlineData(3, 4, "increase")]
+    [InlineData(5, 5, "decrease")]
+    [InlineData(3, 4, "decrease")]
+    public async Task UpdateQuantityAsync_ShouldRejectQuantityConflict(
+        int available,
+        int amount,
+        string action)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareQuantityTestAsync(database, available);
+
+        var service = TestServiceFactory.CreateSkateService(
+            database.Context);
+
+        // Bestandsänderung trotz fachlichen Konflikts versuchen
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.UpdateQuantityAsync(
+                id,
+                new UpdateSkateQuantityDto
+                {
+                    Amount = amount,
+                    Action = action
+                }));
+
+        // Passende fachliche Fehlermeldung überprüfen
+        if (action == "increase")
+        {
+            Assert.Equal(
+                "Das Regalfach hat nicht genügend freie Slots.",
+                exception.Message);
+        }
+        else
+        {
+            Assert.Equal(
+                "Die Menge kann nicht reduziert werden. " +
+                "Mindestens ein Paar muss im Gesamtbestand bleiben " +
+                "und die Reduktionsmenge darf den verfügbaren " +
+                "Bestand nicht überschreiten.",
+                exception.Message);
+        }
+
+        // Sicherstellen, dass der Bestand unverändert gespeichert bleibt
+        var saved = await database.Context.Skates
+            .AsNoTracking()
+            .SingleAsync(s => s.Id == id);
+
+        Assert.Equal(5, saved.TotalQuantity);
+        Assert.Equal(available, saved.AvailableQuantity);
+        Assert.Equal(7, await database.Context.Skates
+            .SumAsync(s => s.TotalQuantity));
+    }
+
+    // Ungültige Änderungsmenge oder Änderungsart ablehnen
+    [Theory]
+    [InlineData(0, "increase")]
+    [InlineData(-1, "decrease")]
+    [InlineData(1, "update")]
+    public async Task UpdateQuantityAsync_ShouldRejectInvalidData(
+        int amount,
+        string action)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareQuantityTestAsync(database, 5);
+
+        var service = TestServiceFactory.CreateSkateService(
+            database.Context);
+
+        // Ungültige Bestandsänderung direkt über den Service versuchen
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.UpdateQuantityAsync(
+                id,
+                new UpdateSkateQuantityDto
+                {
+                    Amount = amount,
+                    Action = action
+                }));
+
+        Assert.Equal(
+            "Ungültige Bestandsänderung.",
+            exception.Message);
+
+        // Unveränderten Datenbankbestand überprüfen
+        var saved = await database.Context.Skates
+            .AsNoTracking()
+            .SingleAsync(s => s.Id == id);
+
+        Assert.Equal(5, saved.TotalQuantity);
+        Assert.Equal(5, saved.AvailableQuantity);
+    }
+
+    // Bei einer unbekannten Bestands-ID keinen Bestand zurückgeben
+    [Fact]
+    public async Task UpdateQuantityAsync_ShouldReturnNullForUnknownId()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        var service = TestServiceFactory.CreateSkateService(
+            database.Context);
+
+        var result = await service.UpdateQuantityAsync(
+            99999,
+            new UpdateSkateQuantityDto
+            {
+                Amount = 1,
+                Action = "increase"
+            });
+
+        Assert.Null(result);
+        Assert.Empty(await database.Context.Skates.ToListAsync());
+    }
+
+    // Gemeinsame Testdaten für Bestandsänderungen vorbereiten
+    private static async Task<int> PrepareQuantityTestAsync(
+        TestDatabase database,
+        int available)
+    {
+        // Regalfach mit zehn reservierbaren Plätzen vorbereiten
+        var location = new StorageLocation
+        {
+            Code = "A1.1",
+            MaxCapacity = 10
+        };
+
+        // Zu verändernden Bestand mit fünf Paaren vorbereiten
+        var skate = new Skate
+        {
+            Type = "Eiskunstlauf",
+            Category = "Damen",
+            Color = "Weiß",
+            Size = 38,
+            TotalQuantity = 5,
+            AvailableQuantity = available,
+            StorageLocationEntity = location
+        };
+
+        // Weiteren Bestand im selben Regalfach vorbereiten
+        var otherSkate = new Skate
+        {
+            Type = "Eishockey",
+            Category = "Herren",
+            Color = "Rot",
+            Size = 42,
+            TotalQuantity = 2,
+            AvailableQuantity = 2,
+            StorageLocationEntity = location
+        };
+
+        database.Context.Skates.AddRange(skate, otherSkate);
+        await database.Context.SaveChangesAsync();
+
+        // Erneutes Laden der Entitäten über das Repository erzwingen
+        database.Context.ChangeTracker.Clear();
+
+        return skate.Id;
+    }
 }

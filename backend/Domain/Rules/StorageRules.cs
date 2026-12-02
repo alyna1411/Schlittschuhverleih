@@ -16,7 +16,7 @@ public static class StorageRules
         );
     }
 
-    // Prüft, ob das Regalfach ausreichend freie Kapazität besitzt (GR09)
+    // Prüft, ob das Regalfach ausreichend freie Kapazität besitzt
     public static bool HasEnoughCapacity(
         int occupiedPairs,
         int additionalPairs,
@@ -26,5 +26,17 @@ public static class StorageRules
                additionalPairs >= 0 &&
                maxCapacity > 0 &&
                occupiedPairs + (long)additionalPairs <= maxCapacity;
+    }
+
+    // Prüft, ob ein Bestand unter Berücksichtigung der verfügbaren Menge 
+    // und des Mindestbestand reduziert werden darf
+    public static bool CanReduceQuantity(
+        int totalQuantity,
+        int availableQuantity,
+        int reduction)
+    {
+        return reduction > 0 &&
+               totalQuantity - (long)reduction >= 1 &&
+               availableQuantity - (long)reduction >= 0;
     }
 }

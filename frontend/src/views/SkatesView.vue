@@ -13,7 +13,7 @@ const router = useRouter()
 const skateForm = ref(null)
 const inventory = ref(null)
 
-// Zustand des laufenden Speichervorgangs
+// Gemeinsamer Zustand für laufende Speichervorgänge
 const isSubmitting = ref(false)
 
 // Neue Schlittschuhe erfassen und Formular nach Erfolg zurücksetzen
@@ -29,6 +29,19 @@ async function addSkate(data) {
       skateForm.value?.resetForm()
       system.clearSelectedStorageLocation()
     }
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+// Vorhandenen Bestand erhöhen oder reduzieren
+async function updateQuantity(id, change) {
+  if (isSubmitting.value) return
+
+  isSubmitting.value = true
+
+  try {
+    await system.updateQuantity(id, change)
   } finally {
     isSubmitting.value = false
   }
@@ -55,7 +68,7 @@ function showInventory() {
   <!-- Seitenüberschrift -->
   <header class="page-header">
     <h1>Schlittschuhbestand</h1>
-    <p>Schlittschuhe hinzufügen und vorhandene Bestände anzeigen</p>
+    <p>Schlittschuhe hinzufügen, anzeigen und Bestandsmengen ändern</p>
   </header>
 
   <!-- Übersicht der aktuellen Bestandsmengen -->
@@ -107,7 +120,11 @@ function showInventory() {
     </div>
 
     <div class="panel-body">
-      <SkateList :skates="system.skates.value" />
+      <SkateList
+        :skates="system.skates.value"
+        :is-updating="isSubmitting"
+        @update-quantity="updateQuantity"
+      />
     </div>
   </section>
 </template>

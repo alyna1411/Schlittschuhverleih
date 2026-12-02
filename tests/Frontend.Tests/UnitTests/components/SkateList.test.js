@@ -80,7 +80,7 @@ describe('SkateList', () => {
 
     const cells = row.findAll('td')
 
-    expect(cells.slice(1).map(cell => cell.text())).toEqual([
+    expect(cells.slice(1, 9).map(cell => cell.text())).toEqual([
       '#1',
       'Eiskunstlauf',
       'Damen',
@@ -263,6 +263,125 @@ describe('SkateList', () => {
     await sizeButton.trigger('click')
 
     expect(skates.map(skate => skate.id)).toEqual(originalOrder)
+  })
+
+  // Bestandserhöhung und Bestandsreduzierung an die parent component melden
+  it.each([
+    ['erhöhen', 1],
+    ['reduzieren', -1],
+  ])('meldet die Aktion zum %s des Bestands', async (
+    action,
+    change,
+  ) => {
+    const wrapper = mount(SkateList, {
+      props: { skates },
+    })
+
+    const button = wrapper.get(
+      `button[aria-label="Bestand #1 ${action}"]`
+    )
+
+    expect(button.element.disabled).toBe(false)
+
+    await button.trigger('click')
+
+    // Bestands-ID und Änderungsrichtung überprüfen
+    expect(wrapper.emitted('update-quantity')).toEqual([
+      [1, change],
+    ])
+  })
+
+  // Bestandsreduzierung bei unzureichender Menge verhindern
+  it.each([
+    [1, 1],
+    [5, 0],
+  ])('verhindert die Bestandsreduzierung bei Gesamtbestand %s und verfügbarem Bestand %s', async (
+    totalQuantity,
+    availableQuantity,
+  ) => {
+    const wrapper = mount(SkateList, {
+      props: {
+        skates: [{
+          ...skates[0],
+          totalQuantity,
+          availableQuantity,
+        }],
+      },
+    })
+
+    const decreaseButton = wrapper.get(
+      'button[aria-label="Bestand #1 reduzieren"]'
+    )
+
+    const increaseButton = wrapper.get(
+      'button[aria-label="Bestand #1 erhöhen"]'
+    )
+
+    expect(decreaseButton.element.disabled).toBe(true)
+    expect(increaseButton.element.disabled).toBe(false)
+
+    await decreaseButton.trigger('click')
+
+    expect(wrapper.emitted('update-quantity')).toBeUndefined()
+  })
+
+  // Mengenänderungen während eines laufenden Speichervorgangs verhindern
+  it('deaktiviert alle Mengenänderungsbuttons während der Speicherung', async () => {
+    const wrapper = mount(SkateList, {
+      props: {
+        skates,
+        isUpdating: true,
+      },
+    })
+
+    const buttons = wrapper.findAll('.table-actions button')
+
+    expect(buttons).toHaveLength(8)
+
+    for (const button of buttons) {
+      expect(button.element.disabled).toBe(true)
+
+      await button.trigger('click')
+    }
+
+    expect(wrapper.emitted('update-quantity')).toBeUndefined()
+  })
+
+  // Zulässige Bestandsänderungen nach Abschluss der Speicherung ermöglichen
+  it('gibt zulässige Mengenänderungsbuttons nach der Speicherung wieder frei', async () => {
+    const wrapper = mount(SkateList, {
+      props: {
+        skates: [
+          skates[0],
+          {
+            ...skates[1],
+            totalQuantity: 1,
+            availableQuantity: 1,
+          },
+        ],
+        isUpdating: true,
+      },
+    })
+
+    await wrapper.setProps({ isUpdating: false })
+
+    // Regulären Bestand wieder zur Bearbeitung freigeben
+    expect(wrapper.get(
+      'button[aria-label="Bestand #1 erhöhen"]'
+    ).element.disabled).toBe(false)
+
+    expect(wrapper.get(
+      'button[aria-label="Bestand #1 reduzieren"]'
+    ).element.disabled).toBe(false)
+
+    // Mindestbestand weiterhin vor einer Reduzierung schützen
+    expect(wrapper.get(
+      'button[aria-label="Bestand #2 erhöhen"]'
+    ).element.disabled).toBe(false)
+
+    expect(wrapper.get(
+      'button[aria-label="Bestand #2 reduzieren"]'
+    ).element.disabled).toBe(true)
   })
 
   // Bildvorschau mit tatsächlicher Modellbeschreibung öffnen und schließen

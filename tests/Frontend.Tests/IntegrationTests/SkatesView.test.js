@@ -11,6 +11,7 @@ import { getAllStorageLocations } from '../../../frontend/src/services/storageAp
 import {
   getAllSkates,
   createSkate,
+  updateSkateQuantity,
 } from '../../../frontend/src/services/skateApi.js'
 
 // Gemountete Komponenten nach jedem Test entfernen
@@ -24,6 +25,7 @@ vi.mock('../../../frontend/src/services/storageApi.js', () => ({
 vi.mock('../../../frontend/src/services/skateApi.js', () => ({
   getAllSkates: vi.fn(),
   createSkate: vi.fn(),
+  updateSkateQuantity: vi.fn(),
 }))
 
 // Testdaten für vorhandene Schlittschuhbestände
@@ -117,7 +119,8 @@ beforeEach(async () => {
 
 // Reaktive Seiteneffekte und Mock-Funktionen nach jedem Test zurücksetzen
 afterEach(() => {
-  scope.stop()
+  scope?.stop()
+  scope = undefined
   vi.resetAllMocks()
 })
 
@@ -329,6 +332,19 @@ describe('SkatesView', () => {
     expect(wrapper.get('form button[type="button"]').element.disabled)
       .toBe(true)
 
+    // Bestandsänderungen während der Bestandserfassung verhindern
+    const quantityButtons = wrapper.findAll('.table-actions button')
+
+    expect(quantityButtons).toHaveLength(2)
+
+    for (const button of quantityButtons) {
+      expect(button.element.disabled).toBe(true)
+
+      await button.trigger('click')
+    }
+
+    expect(updateSkateQuantity).not.toHaveBeenCalled()
+
     // Erneutes Absenden während der laufenden Anfrage simulieren
     await wrapper.get('form').trigger('submit')
 
@@ -357,5 +373,14 @@ describe('SkatesView', () => {
       .toBe('Hinzufügen')
 
     expect(createSkate).toHaveBeenCalledOnce()
+
+    // Bestandsänderungen nach Abschluss der Erfassung wieder ermöglichen
+    const updatedQuantityButtons = wrapper.findAll('.table-actions button')
+
+    expect(updatedQuantityButtons).toHaveLength(4)
+
+    for (const button of updatedQuantityButtons) {
+      expect(button.element.disabled).toBe(false)
+    }
   })
 })

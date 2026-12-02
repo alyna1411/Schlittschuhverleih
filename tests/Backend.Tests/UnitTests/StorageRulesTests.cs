@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Backend.Tests;
 
-// Automatisierte Tests für die Regalfachregeln
+// Automatisierte Tests für die Regalfach- und Bestandsregeln
 public class StorageRulesTests
 {
     // Gültige Regalfachcodes akzeptieren
@@ -59,5 +59,33 @@ public class StorageRulesTests
     {
         Assert.False(StorageRules.HasEnoughCapacity(
             occupied, additional, maximum));
+    }
+
+    // Bestandsreduzierung bei ausreichender verfügbarer Menge erlauben
+    [Theory]
+    [InlineData(10, 10, 5)]
+    [InlineData(5, 3, 2)]
+    [InlineData(2, 1, 1)]
+    [InlineData(5, 5, 4)]
+    public void ValidReduction_ShouldReturnTrue(
+        int total, int available, int reduction)
+    {
+        Assert.True(StorageRules.CanReduceQuantity(
+            total, available, reduction));
+    }
+
+    // Ungültige Reduzierung und Entfernen ausgeliehener Paare verhindern
+    [Theory]
+    [InlineData(5, 5, 5)]
+    [InlineData(5, 2, 3)]
+    [InlineData(5, 5, 0)]
+    [InlineData(5, 5, -1)]
+    [InlineData(5, 0, 1)]
+    [InlineData(5, 5, int.MaxValue)]
+    public void InvalidReduction_ShouldReturnFalse(
+        int total, int available, int reduction)
+    {
+        Assert.False(StorageRules.CanReduceQuantity(
+            total, available, reduction));
     }
 }

@@ -26,6 +26,14 @@ public class SkateRepository : ISkateRepository
             .ToListAsync();
     }
 
+    // Bestand für Änderungen inklusive Regalfach laden
+    public async Task<Skate?> GetByIdForUpdateAsync(int id)
+    {
+        return await _db.Skates
+            .Include(s => s.StorageLocationEntity)
+            .FirstOrDefaultAsync(s => s.Id == id);
+    }
+
     // Gesamtbelegung eines Regalfachs ermitteln
     public async Task<int> GetOccupiedPairsAsync(
         int storageLocationId)

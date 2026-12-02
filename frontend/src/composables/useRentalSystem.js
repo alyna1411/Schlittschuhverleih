@@ -1,5 +1,5 @@
 import { computed, inject, ref, watch } from 'vue'
-import { getAllSkates, createSkate } from '../services/skateApi'
+import { getAllSkates, createSkate, updateSkateQuantity } from '../services/skateApi'
 import { getAllStorageLocations } from '../services/storageApi'
 
 export const rentalSystemKey = Symbol('rental-system')
@@ -132,11 +132,23 @@ export function createRentalSystem() {
     )
   }
 
+  // Bestand erhöhen oder reduzieren und betroffene Anwendungsdaten aktualisieren
+  function updateQuantity(id, change) {
+    return runAction(
+      () => updateSkateQuantity(id, {
+        amount: Math.abs(change),
+        action: change > 0 ? 'increase' : 'decrease',
+      }),
+      [loadSkates, loadStorage],
+      `Bestand #${id} erfolgreich angepasst!`,
+    )
+  }
+
   return {
     skates, storageLocations, error, success,
     selectedStorageLocation, selectingStorageLocation, requiredStorageCapacity,
     beginStorageSelection, chooseStorageLocation, cancelStorageSelection, clearSelectedStorageLocation,
     totalPairs, availablePairs, shelfCapacity,
-    closeToast, loadAll, addSkate,
+    closeToast, loadAll, addSkate, updateQuantity,
   }
 }

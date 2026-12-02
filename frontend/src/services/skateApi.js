@@ -12,3 +12,11 @@ export function createSkate(data) {
     body: JSON.stringify(data),
   })
 }
+
+// Schlittschuhpaare erhöhen oder reduzieren
+export function updateSkateQuantity(id, data) {
+  return apiRequest(`/skates/${id}/quantity`, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  })
+}

@@ -7,6 +7,9 @@ export default defineConfig({
 
   use: {
     baseURL: 'http://127.0.0.1:5173',
+
+    // Testablauf bei fehlgeschlagenen Tests zur Fehleranalyse speichern
+    trace: 'retain-on-failure',
   },
 
   projects: [

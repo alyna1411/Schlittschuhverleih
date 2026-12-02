@@ -53,4 +53,43 @@ public class SkatesController : ControllerBase
                 detail: ex.Message);
         }
     }
+
+    // Schlittschuhbestand erhöhen oder reduzieren
+    [HttpPatch("{id:int}/quantity")]
+    public async Task<ActionResult<SkateResponseDto>> UpdateQuantity(
+        int id,
+        UpdateSkateQuantityDto dto)
+    {
+        try
+        {
+            var skate = await _skateService.UpdateQuantityAsync(id, dto);
+
+            // Nicht vorhandenen Schlittschuhbestand melden
+            if (skate is null)
+            {
+                return Problem(
+                    statusCode: StatusCodes.Status404NotFound,
+                    title: "Schlittschuhe nicht gefunden",
+                    detail: $"Schlittschuh-ID #{id} existiert nicht.");
+            }
+
+            return Ok(skate);
+        }
+        // Ungültige Eingabedaten
+        catch (ArgumentException ex)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Ungültige Eingabedaten",
+                detail: ex.Message);
+        }
+        // Konflikt mit dem vorhandenen Bestand oder der Lagerkapazität
+        catch (InvalidOperationException ex)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Bestandskonflikt",
+                detail: ex.Message);
+        }
+    }
 }

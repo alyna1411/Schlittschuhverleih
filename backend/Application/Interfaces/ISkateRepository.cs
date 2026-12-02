@@ -7,6 +7,9 @@ public interface ISkateRepository
     // Alle Bestände inklusive Regalfach laden
     Task<List<Skate>> GetAllAsync();
 
+    // Bestand zur Änderung laden
+    Task<Skate?> GetByIdForUpdateAsync(int id);
+
     // Gesamtbelegung eines Regalfachs ermitteln
     Task<int> GetOccupiedPairsAsync(int storageLocationId);
 

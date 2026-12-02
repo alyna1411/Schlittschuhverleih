@@ -11,7 +11,14 @@ const props = defineProps({
     type: Array,
     required: true,
   },
+  isUpdating: {
+    type: Boolean,
+    default: false,
+  },
 })
+
+// Ereignis für Bestandsänderungen an die übergeordnete Komponente weitergeben
+const emit = defineEmits(['update-quantity'])
 
 // Filterbereich
 const showFilters = ref(false)
@@ -279,6 +286,7 @@ function closeSkatePreview() {
           <th scope="col">Gesamt</th>
           <th scope="col">Verfügbar</th>
           <th scope="col">Regalfach</th>
+          <th scope="col">Aktionen</th>
         </tr>
       </thead>
 
@@ -326,6 +334,39 @@ function closeSkatePreview() {
 
           <!-- Zugeordnetes Regalfach anzeigen -->
           <td>{{ skate.storageLocation || '–' }}</td>
+          
+          <!-- Aktionen zur Bestandsänderung -->
+          <td>
+            <div class="table-actions">
+              <!-- Bestand erhöhen -->
+              <button
+                type="button"
+                class="btn btn-primary btn-icon"
+                title="Bestand erhöhen"
+                :aria-label="`Bestand #${skate.id} erhöhen`"
+                :disabled="isUpdating"
+                @click="emit('update-quantity', skate.id, 1)"
+              >
+                +
+              </button>
+
+              <!-- Bestand reduzieren -->
+              <button
+                type="button"
+                class="btn btn-secondary btn-icon"
+                title="Bestand reduzieren"
+                :aria-label="`Bestand #${skate.id} reduzieren`"
+                :disabled="
+                  isUpdating ||
+                  skate.availableQuantity <= 0 ||
+                  skate.totalQuantity <= 1
+                "
+                @click="emit('update-quantity', skate.id, -1)"
+              >
+                −
+              </button>
+            </div>
+          </td>
         </tr>
       </tbody>
     </table>
