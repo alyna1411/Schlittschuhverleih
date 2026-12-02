@@ -17,8 +17,11 @@ const props = defineProps({
   },
 })
 
-// Ereignis für Bestandsänderungen an die übergeordnete Komponente weitergeben
-const emit = defineEmits(['update-quantity'])
+// Ereignisse für Bestandsänderungen und Lagerortwechsel weitergeben
+const emit = defineEmits([
+  'update-quantity',
+  'choose-storage-for-skate',
+])
 
 // Filterbereich
 const showFilters = ref(false)
@@ -332,8 +335,24 @@ function closeSkatePreview() {
             </span>
           </td>
 
-          <!-- Zugeordnetes Regalfach anzeigen -->
-          <td>{{ skate.storageLocation || '–' }}</td>
+          <!-- Zugeordnetes Regalfach anzeigen und Lagerortwechsel ermöglichen -->
+          <td>
+            <div class="table-actions">
+              <span>{{ skate.storageLocation || '–' }}</span>
+
+              <!-- Regalfachauswahl für vorhandenen Bestand öffnen -->
+              <button
+                type="button"
+                class="btn btn-secondary btn-icon"
+                title="Regalfach bearbeiten"
+                :aria-label="`Regalfach für Bestand #${skate.id} bearbeiten`"
+                :disabled="isUpdating"
+                @click="emit('choose-storage-for-skate', skate)"
+              >
+                ✎
+              </button>
+            </div>
+          </td>
           
           <!-- Aktionen zur Bestandsänderung -->
           <td>

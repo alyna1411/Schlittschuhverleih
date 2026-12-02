@@ -190,4 +190,91 @@ describe('StorageOverview', () => {
       ['B1.1'],
     ])
   })
+
+  // Bisheriges Regalfach unabhängig von der freien Kapazität auswählen
+  it.each([
+    ['A1.2', 1],
+    ['A1.3', 2],
+  ])('ermöglicht die Auswahl des bisherigen Regalfachs %s', async (
+    currentLocation,
+    index,
+  ) => {
+    const wrapper = mount(StorageOverview, {
+      props: {
+        locations,
+        selectionMode: true,
+        requiredCapacity: 7,
+        currentLocation,
+      },
+    })
+
+    const slots = wrapper.findAll('button.storage-slot')
+
+    // Bisheriges Regalfach trotz unzureichender freier Kapazität freigeben
+    expect(slots[index].element.disabled).toBe(false)
+    expect(slots[index].text()).toContain('Aktuelles Regalfach')
+    expect(slots[index].classes()).toContain('storage-slot--selectable')
+
+    // Andere Regalfächer weiterhin anhand ihrer freien Kapazität bewerten
+    expect(slots[0].element.disabled).toBe(false)
+
+    const otherIndex = index === 1 ? 2 : 1
+
+    expect(slots[otherIndex].element.disabled).toBe(true)
+
+    await slots[index].trigger('click')
+
+    expect(wrapper.emitted('choose-location')).toEqual([
+      [currentLocation],
+    ])
+  })
+
+  // Ungültige Kapazitätsanforderungen auch beim bisherigen Regalfach ablehnen
+  it.each([0, 1.5])('verhindert die Auswahl bei ungültiger Kapazität %s', async (
+    requiredCapacity,
+  ) => {
+    const wrapper = mount(StorageOverview, {
+      props: {
+        locations,
+        selectionMode: true,
+        requiredCapacity,
+        currentLocation: 'A1.3',
+      },
+    })
+
+    const slots = wrapper.findAll('button.storage-slot')
+
+    for (const slot of slots) {
+      expect(slot.element.disabled).toBe(true)
+
+      await slot.trigger('click')
+    }
+
+    expect(wrapper.emitted('choose-location')).toBeUndefined()
+  })
+
+  // Kennzeichnung des bisherigen Regalfachs nur im Auswahlmodus anzeigen
+  it('kennzeichnet das aktuelle Regalfach nur während der Auswahl', async () => {
+    const wrapper = mount(StorageOverview, {
+      props: {
+        locations,
+        selectionMode: true,
+        requiredCapacity: 5,
+        currentLocation: 'A1.2',
+      },
+    })
+
+    expect(wrapper.text()).toContain('Aktuelles Regalfach')
+
+    // Auswahlmodus beenden und normale Regalübersicht wiederherstellen
+    await wrapper.setProps({ selectionMode: false })
+
+    expect(wrapper.text()).not.toContain('Aktuelles Regalfach')
+    expect(wrapper.findAll('button.storage-slot')).toHaveLength(0)
+    expect(wrapper.findAll('.storage-slot-choice')).toHaveLength(0)
+
+    await wrapper.findAll('.storage-slot')[1].trigger('click')
+
+    expect(wrapper.emitted('choose-location')).toBeUndefined()
+  })
 })

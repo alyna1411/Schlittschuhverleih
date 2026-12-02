@@ -12,6 +12,7 @@ import {
   getAllSkates,
   createSkate,
   updateSkateQuantity,
+  updateSkateStorage,
 } from '../../../frontend/src/services/skateApi.js'
 
 // Gemountete Komponenten nach jedem Test entfernen
@@ -26,6 +27,7 @@ vi.mock('../../../frontend/src/services/skateApi.js', () => ({
   getAllSkates: vi.fn(),
   createSkate: vi.fn(),
   updateSkateQuantity: vi.fn(),
+  updateSkateStorage: vi.fn(),
 }))
 
 // Testdaten für vorhandene Schlittschuhbestände
@@ -183,6 +185,7 @@ describe('SkatesView', () => {
     expect(system.selectingStorageLocation.value).toBe(true)
     expect(system.requiredStorageCapacity.value).toBe(3)
     expect(router.currentRoute.value.path).toBe('/storage')
+    expect(system.storageSelectionSkateId.value).toBeNull()
   })
 
   // Bestand erfolgreich erfassen und Formular sowie Bestandsanzeige aktualisieren
@@ -333,17 +336,20 @@ describe('SkatesView', () => {
       .toBe(true)
 
     // Bestandsänderungen während der Bestandserfassung verhindern
-    const quantityButtons = wrapper.findAll('.table-actions button')
+    const actionButtons = wrapper.findAll('.table-actions button')
 
-    expect(quantityButtons).toHaveLength(2)
+    expect(actionButtons).toHaveLength(3)
 
-    for (const button of quantityButtons) {
+    for (const button of actionButtons) {
       expect(button.element.disabled).toBe(true)
 
       await button.trigger('click')
     }
 
     expect(updateSkateQuantity).not.toHaveBeenCalled()
+    expect(updateSkateStorage).not.toHaveBeenCalled()
+    expect(system.selectingStorageLocation.value).toBe(false)
+    expect(router.currentRoute.value.path).toBe('/skates')
 
     // Erneutes Absenden während der laufenden Anfrage simulieren
     await wrapper.get('form').trigger('submit')
@@ -375,12 +381,57 @@ describe('SkatesView', () => {
     expect(createSkate).toHaveBeenCalledOnce()
 
     // Bestandsänderungen nach Abschluss der Erfassung wieder ermöglichen
-    const updatedQuantityButtons = wrapper.findAll('.table-actions button')
+    const updatedActionButtons = wrapper.findAll('.table-actions button')
 
-    expect(updatedQuantityButtons).toHaveLength(4)
+    expect(updatedActionButtons).toHaveLength(6)
 
-    for (const button of updatedQuantityButtons) {
+    for (const button of updatedActionButtons) {
       expect(button.element.disabled).toBe(false)
     }
+  })
+
+  // Regalfachauswahl für vorhandenen Bestand mit Gesamtmenge starten
+  it.each([4, 2, 0])('öffnet den Lagerortwechsel bei %s verfügbaren Paaren', async (
+    availableQuantity,
+  ) => {
+    const wrapper = mountSkatesView()
+
+    getAllSkates.mockResolvedValue([
+      {
+        ...skates[0],
+        availableQuantity,
+      },
+    ])
+
+    await system.loadAll()
+    await fillSkateForm(wrapper)
+
+    // Lagerortwechsel über die Bearbeitungsschaltfläche starten
+    await wrapper.get(
+      'button[aria-label="Regalfach für Bestand #1 bearbeiten"]'
+    ).trigger('click')
+
+    await flushPromises()
+
+    // Gesamtbestand statt verfügbarer Menge als Kapazitätsbedarf verwenden
+    expect(system.selectingStorageLocation.value).toBe(true)
+    expect(system.storageSelectionSkateId.value).toBe(1)
+    expect(system.requiredStorageCapacity.value).toBe(4)
+
+    expect(router.currentRoute.value.path).toBe('/storage')
+
+    // Begonnene Bestandserfassung unverändert erhalten
+    expect(system.selectedStorageLocation.value).toBe('A1.2')
+    expect(wrapper.get('#type').element.value).toBe('Eishockey')
+    expect(wrapper.get('#category').element.value).toBe('Herren')
+    expect(wrapper.get('#color').element.value).toBe('Rot')
+    expect(wrapper.get('#size').element.value).toBe('42')
+    expect(wrapper.get('#quantity').element.value).toBe('3')
+    expect(wrapper.get('#storage-location').element.value).toBe('A1.2')
+
+    // Erst die spätere Auswahl eines Zielregalfachs löst die Speicherung aus
+    expect(updateSkateStorage).not.toHaveBeenCalled()
+    expect(createSkate).not.toHaveBeenCalled()
+    expect(updateSkateQuantity).not.toHaveBeenCalled()
   })
 })

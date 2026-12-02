@@ -43,20 +43,24 @@ public class SkateRepository : ISkateRepository
             .SumAsync(s => s.TotalQuantity);
     }
 
-    // Prüfen, ob eine Schlittschuhkombination im Regalfach existiert
+    // Prüfen, ob dieselbe Kombination im Regalfach existiert,
+    // optional unter Ausschluss eines bestimmten Bestands
     public async Task<bool> ExistsDuplicateAsync(
         string type,
         string category,
         string color,
         int size,
-        int storageLocationId)
+        int storageLocationId,
+        int? excludeSkateId = null)
     {
         return await _db.Skates.AnyAsync(s =>
             s.Type == type &&
             s.Category == category &&
             s.Color == color &&
             s.Size == size &&
-            s.StorageLocationId == storageLocationId);
+            s.StorageLocationId == storageLocationId &&
+            (!excludeSkateId.HasValue ||
+             s.Id != excludeSkateId.Value));
     }
 
     // Neuen Bestand zur Speicherung vormerken

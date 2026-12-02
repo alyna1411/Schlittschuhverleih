@@ -20,3 +20,11 @@ export function updateSkateQuantity(id, data) {
     body: JSON.stringify(data),
   })
 }
+
+// Schlittschuhe in ein anderes Regalfach verschieben
+export function updateSkateStorage(id, data) {
+  return apiRequest(`/skates/${id}/storage`, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  })
+}

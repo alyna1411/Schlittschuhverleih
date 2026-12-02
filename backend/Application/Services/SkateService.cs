@@ -174,6 +174,65 @@ public class SkateService
             skate, skate.StorageLocationEntity.Code);
     }
 
+    // Vorhandene Schlittschuhe in ein anderes Regalfach verschieben
+    public async Task<SkateResponseDto?> UpdateStorageAsync(
+        int id,
+        UpdateSkateStorageDto dto)
+    {
+        // Zielregalfachcode vereinheitlichen und validieren
+        string code = dto.StorageLocation?.Trim().ToUpperInvariant()
+            ?? string.Empty;
+
+        if (!StorageRules.IsValidCode(code))
+            throw new ArgumentException("Ungültiger Regalfachcode.");
+
+        // Vorhandenen Bestand zur Änderung laden
+        var skate = await _skateRepository.GetByIdForUpdateAsync(id);
+
+        if (skate is null)
+            return null;
+
+        // Zielregalfach laden und dessen Existenz prüfen
+        var targetLocation =
+            await _storageRepository.GetByCodeAsync(code);
+
+        if (targetLocation is null)
+            throw new ArgumentException("Zielregalfach existiert nicht.");
+
+        // Keine Änderung, wenn das Regalfach bereits stimmt
+        if (skate.StorageLocationId == targetLocation.Id)
+            return ToResponseDto(skate, targetLocation.Code);
+
+        // Kapazität für den gesamten Bestand im Zielregalfach prüfen
+        await EnsureStorageCapacityAsync(
+            targetLocation.Id,
+            skate.TotalQuantity,
+            targetLocation.MaxCapacity);
+
+        // Doppelte Schlittschuhkombination im Zielregalfach verhindern
+        bool duplicate = await _skateRepository.ExistsDuplicateAsync(
+            skate.Type,
+            skate.Category,
+            skate.Color,
+            skate.Size,
+            targetLocation.Id,
+            skate.Id);
+
+        if (duplicate)
+        {
+            throw new InvalidOperationException(
+                "Schlittschuhe existieren bereits im Regalfach.");
+        }
+
+        // Lagerort ändern, ohne die Bestandsmengen zu verändern
+        skate.StorageLocationId = targetLocation.Id;
+
+        // Lagerortwechsel speichern und aktualisierte Daten zurückgeben
+        await _unitOfWork.SaveChangesAsync();
+
+        return ToResponseDto(skate, targetLocation.Code);
+    }
+
     // Prüfen, ob ein Regalfach genügend zusätzliche Paare aufnehmen kann
     private async Task EnsureStorageCapacityAsync(
         int storageLocationId,

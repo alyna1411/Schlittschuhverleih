@@ -280,7 +280,7 @@ test('Schlittschuhe mit Regalfachauswahl erfassen und Bestandsmengen ändern', a
   await expect(cells.nth(5)).toHaveText('Rot')
   await expect(cells.nth(6)).toHaveText('4')
   await expect(cells.nth(7)).toHaveText('4')
-  await expect(cells.nth(8)).toHaveText('A1.1')
+  await expect(cells.nth(8).locator('span')).toHaveText('A1.1')
 
   // Aktualisierte Bestandskennzahlen überprüfen
   await expect(stats.nth(0)).toHaveText('4')
@@ -509,3 +509,432 @@ test('Schlittschuhe mit Regalfachauswahl erfassen und Bestandsmengen ändern', a
   await expect(page.locator('.toast-error')).toHaveCount(0)
 })
 
+test('Schlittschuhbestände unter Berücksichtigung der Lagerkapazität verschieben', async ({ page }) => {
+  // Vorhandene Bestände für erfolgreiche und abgelehnte Lagerortwechsel
+  const skates = [
+    {
+      id: 1,
+      type: 'Eiskunstlauf',
+      category: 'Damen',
+      color: 'Weiß',
+      size: 38,
+      totalQuantity: 4,
+      availableQuantity: 2,
+      storageLocation: 'A1.1',
+    },
+    {
+      id: 2,
+      type: 'Eiskunstlauf',
+      category: 'Damen',
+      color: 'Weiß',
+      size: 38,
+      totalQuantity: 3,
+      availableQuantity: 3,
+      storageLocation: 'A1.2',
+    },
+    {
+      id: 3,
+      type: 'Eishockey',
+      category: 'Herren',
+      color: 'Rot',
+      size: 42,
+      totalQuantity: 7,
+      availableQuantity: 7,
+      storageLocation: 'A1.3',
+    },
+  ]
+
+  let storageRequests = 0
+
+  // Testdaten für alle 27 Regalfächer erzeugen
+  const allSlots = ['A', 'B', 'C'].flatMap(shelf =>
+    [1, 2, 3].flatMap(row =>
+      [1, 2, 3].map(column => `${shelf}${row}.${column}`)
+    )
+  )
+
+  // API-Aufrufe unabhängig von der tatsächlichen Datenbank behandeln
+  await page.route('**/api/**', async route => {
+    const request = route.request()
+    const method = request.method()
+    const path = new URL(request.url()).pathname
+
+    const json = (data, status = 200) =>
+      route.fulfill({ status, json: data })
+
+    // Schlittschuhbestand laden
+    if (path === '/api/skates' && method === 'GET') {
+      return json(skates)
+    }
+
+    // Aktuelle Regalfachbelegung anhand der Bestandsdaten berechnen
+    if (path === '/api/storage' && method === 'GET') {
+      return json(allSlots.map((code, index) => {
+        const occupiedPairs = skates
+          .filter(skate => skate.storageLocation === code)
+          .reduce((sum, skate) => sum + skate.totalQuantity, 0)
+
+        return {
+          id: index + 1,
+          code,
+          maxCapacity: 10,
+          occupiedPairs,
+          freeCapacity: 10 - occupiedPairs,
+        }
+      }))
+    }
+
+    // Lagerortwechsel eines vorhandenen Bestands behandeln
+    const storageMatch = path.match(/^\/api\/skates\/(\d+)\/storage$/)
+
+    if (storageMatch && method === 'PATCH') {
+      storageRequests++
+
+      const skate = skates.find(
+        item => item.id === Number(storageMatch[1])
+      )
+
+      if (!skate) {
+        return json({
+          title: 'Schlittschuhe nicht gefunden',
+          detail: `Schlittschuh-ID #${storageMatch[1]} existiert nicht.`,
+          status: 404,
+        }, 404)
+      }
+
+      const { storageLocation } = request.postDataJSON()
+
+      // Ungültige Zielregalfächer ablehnen
+      if (!allSlots.includes(storageLocation)) {
+        return json({
+          title: 'Ungültige Eingabedaten',
+          detail: 'Ungültiger Regalfachcode.',
+          status: 400,
+        }, 400)
+      }
+
+      // Beibehaltung des bisherigen Regalfachs ermöglichen
+      if (skate.storageLocation === storageLocation) {
+        return json(skate)
+      }
+
+      // Gesamten Bestand bei der Kapazitätsprüfung berücksichtigen
+      const occupiedPairs = skates
+        .filter(item => item.storageLocation === storageLocation)
+        .reduce((sum, item) => sum + item.totalQuantity, 0)
+
+      if (occupiedPairs + skate.totalQuantity > 10) {
+        return json({
+          title: 'Bestandskonflikt',
+          detail: 'Das Regalfach hat nicht genügend freie Slots.',
+          status: 409,
+        }, 409)
+      }
+
+      // Identische Schlittschuhmodelle im Zielregalfach verhindern
+      const duplicate = skates.some(item =>
+        item.id !== skate.id &&
+        item.type === skate.type &&
+        item.category === skate.category &&
+        item.color === skate.color &&
+        item.size === skate.size &&
+        item.storageLocation === storageLocation
+      )
+
+      if (duplicate) {
+        return json({
+          title: 'Bestandskonflikt',
+          detail: 'Schlittschuhe existieren bereits im Regalfach.',
+          status: 409,
+        }, 409)
+      }
+
+      // Ausschließlich den Lagerort des Bestands verändern
+      skate.storageLocation = storageLocation
+
+      return json(skate)
+    }
+
+    return route.fulfill({
+      status: 404,
+      body: 'Nicht gefunden',
+    })
+  })
+
+  // Anwendung öffnen und vorhandene Bestände laden
+  await page.goto('/')
+
+  await expect(page).toHaveURL(/\/skates$/)
+
+  const navbar = page.locator('.navbar')
+
+  const bestandButton = navbar.getByRole('button', {
+    name: /Schlittschuhbestand/,
+  })
+
+  const regaleButton = navbar.getByRole('button', {
+    name: /Regalübersicht/,
+  })
+
+  const row = page.locator('#bestand tbody tr').filter({
+    has: page.getByText('#1', { exact: true }),
+  })
+
+  const cells = row.locator('td')
+  const stats = page.locator('.stat-card strong')
+
+  const editButton = row.getByRole('button', {
+    name: 'Regalfach für Bestand #1 bearbeiten',
+    exact: true,
+  })
+
+  // Regalfächer anhand ihres eindeutigen Codes ermitteln
+  function getSlot(code) {
+    return page.locator('.storage-slot').filter({
+      has: page.getByText(code, { exact: true }),
+    })
+  }
+
+  // Unveränderte Bestandsmengen und Kennzahlen überprüfen
+  async function expectInventory() {
+    await expect(cells.nth(1)).toHaveText('#1')
+    await expect(cells.nth(2)).toHaveText('Eiskunstlauf')
+    await expect(cells.nth(3)).toHaveText('Damen')
+    await expect(cells.nth(4)).toHaveText('38')
+    await expect(cells.nth(5)).toHaveText('Weiß')
+    await expect(cells.nth(6)).toHaveText('4')
+    await expect(cells.nth(7)).toHaveText('2')
+    await expect(stats.nth(0)).toHaveText('14')
+    await expect(stats.nth(1)).toHaveText('12')
+  }
+
+  await expectInventory()
+  await expect(cells.nth(8).locator('span')).toHaveText('A1.1')
+
+  // ==================================================
+  // 1. BESTANDSERFASSUNG VORBEREITEN
+  // ==================================================
+
+  await page.locator('#type').selectOption('Eishockey')
+  await page.locator('#category').selectOption('Herren')
+  await page.locator('#size').fill('44')
+  await page.locator('#quantity').fill('3')
+
+  await page.getByRole('button', {
+    name: 'Regalfach wählen',
+  }).click()
+
+  await expect(page).toHaveURL(/\/storage$/)
+
+  await getSlot('A2.1').click()
+
+  await expect(page).toHaveURL(/\/skates$/)
+  await expect(page.locator('#storage-location')).toHaveValue('A2.1')
+
+  // ==================================================
+  // 2. LAGERORTWECHSEL ÖFFNEN
+  // ==================================================
+
+  await editButton.click()
+
+  await expect(page).toHaveURL(/\/storage$/)
+  await expect(regaleButton).toHaveClass(/active/)
+
+  await expect(page.locator('.storage-selection-guide'))
+    .toContainText('Bestand #1')
+
+  await expect(page.locator('.storage-selection-guide'))
+    .toContainText('4 freien Slot')
+
+  // Aktuelles Regalfach weiterhin auswählbar darstellen
+  await expect(getSlot('A1.1')).toBeEnabled()
+
+  await expect(getSlot('A1.1'))
+    .toContainText('Aktuelles Regalfach')
+
+  // Gesamten Bestand statt verfügbarer Menge berücksichtigen
+  await expect(getSlot('A1.3')).toBeDisabled()
+
+  await expect(getSlot('A1.3'))
+    .toContainText('Nicht genügend freie Slots')
+
+  // ==================================================
+  // 3. DUPLIKATKONFLIKT PRÜFEN
+  // ==================================================
+
+  // Ausreichende Kapazität, aber identisches Schlittschuhmodell
+  await expect(getSlot('A1.2')).toBeEnabled()
+
+  await getSlot('A1.2').click()
+
+  await expect(page.locator('.toast-error'))
+    .toContainText('Schlittschuhe existieren bereits im Regalfach.')
+
+  // Regalfachauswahl nach dem Konflikt geöffnet halten
+  await expect(page).toHaveURL(/\/storage$/)
+  await expect(getSlot('A1.2')).toBeEnabled()
+
+  await expect(getSlot('A1.1').locator('.storage-count'))
+    .toHaveText('4/10')
+
+  await expect(getSlot('A1.2').locator('.storage-count'))
+    .toHaveText('3/10')
+
+  expect(storageRequests).toBe(1)
+
+  // Fehlermeldung vor der weiteren Auswahl schließen
+  await page.locator('.toast-error').getByRole('button', {
+    name: 'Benachrichtigung schließen',
+  }).click()
+
+  await expect(page.locator('.toast-error')).toHaveCount(0)
+
+  // ==================================================
+  // 4. ERFOLGREICHER LAGERORTWECHSEL
+  // ==================================================
+
+  await page.getByRole('button', {
+    name: 'Regal B',
+    exact: true,
+  }).click()
+
+  await expect(getSlot('B1.1')).toBeEnabled()
+
+  // PATCH-Anfrage zur Überprüfung der übermittelten Daten erfassen
+  const moveRequest = page.waitForRequest(request =>
+    new URL(request.url()).pathname === '/api/skates/1/storage' &&
+    request.method() === 'PATCH'
+  )
+
+  await getSlot('B1.1').click()
+
+  const request = await moveRequest
+
+  expect(request.postDataJSON()).toEqual({
+    storageLocation: 'B1.1',
+  })
+
+  await expect(page).toHaveURL(/\/skates$/)
+  await expect(bestandButton).toHaveClass(/active/)
+
+  await expect(page.locator('.toast-success'))
+    .toContainText('Regalfach von Bestand #1 erfolgreich aktualisiert!')
+
+  await expect(cells.nth(8).locator('span')).toHaveText('B1.1')
+
+  await expectInventory()
+
+  expect(storageRequests).toBe(2)
+
+  // Begonnene Bestandserfassung vollständig erhalten
+  await expect(page.locator('#type')).toHaveValue('Eishockey')
+  await expect(page.locator('#category')).toHaveValue('Herren')
+  await expect(page.locator('#color')).toHaveValue('Rot')
+  await expect(page.locator('#size')).toHaveValue('44')
+  await expect(page.locator('#quantity')).toHaveValue('3')
+  await expect(page.locator('#storage-location')).toHaveValue('A2.1')
+
+  // Erfolgsmeldung vor dem Navigationswechsel schließen
+  await page.locator('.toast-success').getByRole('button', {
+    name: 'Benachrichtigung schließen',
+  }).click()
+
+  // ==================================================
+  // 5. AKTUALISIERTE LAGERKAPAZITÄTEN PRÜFEN
+  // ==================================================
+
+  await regaleButton.click()
+
+  await expect(page).toHaveURL(/\/storage$/)
+
+  await expect(getSlot('A1.1')).toHaveClass(/storage-slot--empty/)
+
+  await expect(getSlot('A1.1').locator('.storage-count'))
+    .toHaveText('0/10')
+
+  await expect(page.locator('.storage-summary'))
+    .toContainText('10 / 90 Slot(s) belegt')
+
+  await page.getByRole('button', {
+    name: 'Regal B',
+    exact: true,
+  }).click()
+
+  await expect(getSlot('B1.1')).toHaveClass(/storage-slot--partial/)
+
+  await expect(getSlot('B1.1').locator('.storage-count'))
+    .toHaveText('4/10')
+
+  await expect(page.locator('.storage-summary'))
+    .toContainText('4 / 90 Slot(s) belegt')
+
+  // ==================================================
+  // 6. BISHERIGES REGALFACH BEIBEHALTEN
+  // ==================================================
+
+  await bestandButton.click()
+
+  await expect(page).toHaveURL(/\/skates$/)
+
+  await editButton.click()
+
+  await expect(page).toHaveURL(/\/storage$/)
+
+  await page.getByRole('button', {
+    name: 'Regal B',
+    exact: true,
+  }).click()
+
+  await expect(getSlot('B1.1'))
+    .toContainText('Aktuelles Regalfach')
+
+  await getSlot('B1.1').click()
+
+  await expect(page).toHaveURL(/\/skates$/)
+  await expect(cells.nth(8).locator('span')).toHaveText('B1.1')
+
+  // Keine zusätzliche PATCH-Anfrage bei unverändertem Lagerort
+  expect(storageRequests).toBe(2)
+
+  // ==================================================
+  // 7. LAGERORTWECHSEL ABBRECHEN
+  // ==================================================
+
+  await editButton.click()
+
+  await expect(page).toHaveURL(/\/storage$/)
+
+  await page.getByRole('button', {
+    name: /abbrechen/i,
+  }).click()
+
+  await expect(page).toHaveURL(/\/skates$/)
+  await expect(cells.nth(8).locator('span')).toHaveText('B1.1')
+
+  expect(storageRequests).toBe(2)
+
+  // Bestand und begonnenes Formular weiterhin unverändert erhalten
+  await expectInventory()
+
+  await expect(page.locator('#size')).toHaveValue('44')
+  await expect(page.locator('#quantity')).toHaveValue('3')
+  await expect(page.locator('#storage-location')).toHaveValue('A2.1')
+
+  // ==================================================
+  // 8. ERNEUTES LADEN DER ANWENDUNG
+  // ==================================================
+
+  await page.reload()
+
+  await expect(page).toHaveURL(/\/skates$/)
+
+  await expect(page.locator('#bestand tbody tr')).toHaveCount(3)
+
+  await expect(cells.nth(8).locator('span')).toHaveText('B1.1')
+
+  await expectInventory()
+
+  await expect(page.locator('.toast-error')).toHaveCount(0)
+
+  expect(storageRequests).toBe(2)
+})

@@ -13,7 +13,7 @@ Trennung der Verantwortlichkeiten.
 ## 🚀 Funktionen
 
 
-### Schlittschuhverwaltung (teilweise geplant)
+### Schlittschuhverwaltung (teilweise implementiert)
 
 - Erfassung und Anzeige von Schlittschuhbeständen
 - Übersicht der Gesamtbestände und verfügbaren Schlittschuhe
@@ -33,7 +33,7 @@ Trennung der Verantwortlichkeiten.
 - Automatische Aktualisierung der verfügbaren Bestände
 
 
-### Lagerverwaltung (implementiert)
+### Lagerverwaltung
 
 - Anzeige vorhandener Lagerorte
 - Übersicht über belegte und freie Lagerkapazitäten
@@ -98,7 +98,8 @@ Schlittschuhverleih/
 │   │   │   ├── Skates/
 │   │   │   │   ├── CreateSkateDto.cs
 │   │   │   │   ├── SkateResponseDto.cs
-│   │   │   │   └── UpdateSkateQuantityDto.cs
+│   │   │   │   ├── UpdateSkateQuantityDto.cs
+│   │   │   │   └── UpdateSkateStorageDto.cs
 │   │   │   └── Storage/
 │   │   │       └── StorageLocationResponseDto.cs
 │   │   ├── Interfaces/

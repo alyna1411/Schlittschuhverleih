@@ -382,6 +382,226 @@ public class SkateApiTests
             problem.Detail);
     }
 
+    // Lagerortwechsel über die API durchführen und gespeicherten Bestand prüfen
+    [Theory]
+    [InlineData("B1.1")]
+    [InlineData("A1.1")]
+    public async Task UpdateStorage_ShouldSaveAndReturnUpdatedSkate(
+        string targetCode)
+    {
+        // Arrange
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var created = await CreateTestSkateAsync(client);
+
+        var dto = new UpdateSkateStorageDto
+        {
+            StorageLocation = targetCode
+        };
+
+        // Act
+        var response = await client.PatchAsJsonAsync(
+            $"/api/skates/{created.Id}/storage", dto);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var updated = await response.Content
+            .ReadFromJsonAsync<SkateResponseDto>();
+
+        Assert.NotNull(updated);
+        Assert.Equal(created.Id, updated.Id);
+        Assert.Equal(created.Type, updated.Type);
+        Assert.Equal(created.Category, updated.Category);
+        Assert.Equal(created.Color, updated.Color);
+        Assert.Equal(created.Size, updated.Size);
+        Assert.Equal(created.TotalQuantity, updated.TotalQuantity);
+        Assert.Equal(created.AvailableQuantity, updated.AvailableQuantity);
+        Assert.Equal(targetCode, updated.StorageLocation);
+
+        // Gespeicherten Lagerort erneut über die API überprüfen
+        var getResponse = await client.GetAsync("/api/skates");
+
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+
+        var skates = await getResponse.Content
+            .ReadFromJsonAsync<List<SkateResponseDto>>();
+
+        Assert.NotNull(skates);
+
+        var saved = Assert.Single(skates);
+
+        Assert.Equal(created.Id, saved.Id);
+        Assert.Equal(created.TotalQuantity, saved.TotalQuantity);
+        Assert.Equal(created.AvailableQuantity, saved.AvailableQuantity);
+        Assert.Equal(targetCode, saved.StorageLocation);
+    }
+
+    // Lagerortwechsel bei Kapazitäts- oder Duplikatkonflikten ablehnen
+    [Theory]
+    [InlineData(false, "Das Regalfach hat nicht genügend freie Slots.")]
+    [InlineData(true, "Schlittschuhe existieren bereits im Regalfach.")]
+    public async Task UpdateStorage_ShouldRejectStorageConflict(
+        bool duplicate,
+        string expectedDetail)
+    {
+        // Arrange
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var created = await CreateTestSkateAsync(client);
+
+        // Zielregalfach abhängig vom gewünschten Konflikt belegen
+        var targetDto = new CreateSkateDto
+        {
+            Type = duplicate ? "Eiskunstlauf" : "Eishockey",
+            Category = duplicate ? "Damen" : "Herren",
+            Color = duplicate ? "Weiß" : "Rot",
+            Size = duplicate ? 38 : 42,
+            Quantity = duplicate ? 4 : 7,
+            StorageLocation = "B1.1"
+        };
+
+        var targetResponse = await client.PostAsJsonAsync(
+            "/api/skates", targetDto);
+
+        Assert.Equal(HttpStatusCode.Created, targetResponse.StatusCode);
+
+        var targetSkate = await targetResponse.Content
+            .ReadFromJsonAsync<SkateResponseDto>();
+
+        Assert.NotNull(targetSkate);
+
+        var dto = new UpdateSkateStorageDto
+        {
+            StorageLocation = "B1.1"
+        };
+
+        // Act
+        var response = await client.PatchAsJsonAsync(
+            $"/api/skates/{created.Id}/storage", dto);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+
+        var problem = await response.Content
+            .ReadFromJsonAsync<ProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(409, problem.Status);
+        Assert.Equal("Bestandskonflikt", problem.Title);
+        Assert.Equal(expectedDetail, problem.Detail);
+
+        // Unveränderte Bestände nach abgelehntem Lagerortwechsel überprüfen
+        var getResponse = await client.GetAsync("/api/skates");
+
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+
+        var skates = await getResponse.Content
+            .ReadFromJsonAsync<List<SkateResponseDto>>();
+
+        Assert.NotNull(skates);
+        Assert.Equal(2, skates.Count);
+
+        var savedSource = Assert.Single(
+            skates, s => s.Id == created.Id);
+
+        var savedTarget = Assert.Single(
+            skates, s => s.Id == targetSkate.Id);
+
+        Assert.Equal("A1.1", savedSource.StorageLocation);
+        Assert.Equal(created.TotalQuantity, savedSource.TotalQuantity);
+        Assert.Equal(created.AvailableQuantity, savedSource.AvailableQuantity);
+
+        Assert.Equal("B1.1", savedTarget.StorageLocation);
+        Assert.Equal(targetSkate.TotalQuantity, savedTarget.TotalQuantity);
+        Assert.Equal(targetSkate.AvailableQuantity, savedTarget.AvailableQuantity);
+    }
+
+    // Ungültige Zielregalfachcodes mittels DTO-Validierung ablehnen
+    [Theory]
+    [InlineData("D1.1")]
+    [InlineData("")]
+    [InlineData("b1.1")]
+    [InlineData(null)]
+    public async Task UpdateStorage_ShouldRejectInvalidDto(
+        string? code)
+    {
+        // Arrange
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var created = await CreateTestSkateAsync(client);
+
+        var dto = new UpdateSkateStorageDto
+        {
+            StorageLocation = code!
+        };
+
+        // Act
+        var response = await client.PatchAsJsonAsync(
+            $"/api/skates/{created.Id}/storage", dto);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var problem = await response.Content
+            .ReadFromJsonAsync<ValidationProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(400, problem.Status);
+        Assert.Contains("StorageLocation", problem.Errors.Keys);
+
+        // Sicherstellen, dass der ursprüngliche Lagerort erhalten bleibt
+        var getResponse = await client.GetAsync("/api/skates");
+
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+
+        var skates = await getResponse.Content
+            .ReadFromJsonAsync<List<SkateResponseDto>>();
+
+        Assert.NotNull(skates);
+
+        var saved = Assert.Single(skates);
+
+        Assert.Equal(created.Id, saved.Id);
+        Assert.Equal(created.StorageLocation, saved.StorageLocation);
+        Assert.Equal(created.TotalQuantity, saved.TotalQuantity);
+        Assert.Equal(created.AvailableQuantity, saved.AvailableQuantity);
+    }
+
+    // Lagerortwechsel bei unbekannter Schlittschuh-ID ablehnen
+    [Fact]
+    public async Task UpdateStorage_ShouldReturnNotFound()
+    {
+        // Arrange
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var dto = new UpdateSkateStorageDto
+        {
+            StorageLocation = "B1.1"
+        };
+
+        // Act
+        var response = await client.PatchAsJsonAsync(
+            "/api/skates/99999/storage", dto);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+
+        var problem = await response.Content
+            .ReadFromJsonAsync<ProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(404, problem.Status);
+        Assert.Equal("Schlittschuhe nicht gefunden", problem.Title);
+        Assert.Equal(
+            "Schlittschuh-ID #99999 existiert nicht.",
+            problem.Detail);
+    }
+
     // Vorhandenen Schlittschuhbestand für Bestandsänderungstests erstellen
     private static async Task<SkateResponseDto> CreateTestSkateAsync(
         HttpClient client)

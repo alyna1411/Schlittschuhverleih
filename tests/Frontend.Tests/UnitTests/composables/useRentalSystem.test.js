@@ -6,6 +6,7 @@ import {
   getAllSkates,
   createSkate,
   updateSkateQuantity,
+  updateSkateStorage,
 } from '../../../../frontend/src/services/skateApi.js'
 
 // API-Aufrufe durch Mock-Funktionen ersetzen
@@ -17,6 +18,7 @@ vi.mock('../../../../frontend/src/services/skateApi.js', () => ({
   getAllSkates: vi.fn(),
   createSkate: vi.fn(),
   updateSkateQuantity: vi.fn(),
+  updateSkateStorage: vi.fn(),
 }))
 
 let system
@@ -115,6 +117,7 @@ describe('useRentalSystem', () => {
     expect(system.requiredStorageCapacity.value).toBe(1)
     expect(system.totalPairs.value).toBe(0)
     expect(system.availablePairs.value).toBe(0)
+    expect(system.storageSelectionSkateId.value).toBeNull()
   })
 
   // Lagerorte abrufen und im reaktiven Zustand speichern
@@ -500,6 +503,241 @@ describe('useRentalSystem', () => {
     expect(system.skates.value).toEqual(updatedSkates)
     expect(system.totalPairs.value).toBe(11)
     expect(system.availablePairs.value).toBe(11)
+
+    // Bisherige Lagerdaten bei fehlgeschlagenem Abruf erhalten
+    expect(system.storageLocations.value).toEqual(locations)
+  })
+
+  // Lagerortwechsel starten, ohne die Regalfachauswahl der Neuanlage zu verändern
+  it('startet die Regalfachauswahl für einen vorhandenen Bestand', () => {
+    system.skates.value = skates
+    system.storageLocations.value = locations
+    system.selectedStorageLocation.value = 'C1.1'
+
+    system.beginStorageSelection(3, 1)
+
+    expect(system.selectingStorageLocation.value).toBe(true)
+    expect(system.requiredStorageCapacity.value).toBe(3)
+    expect(system.storageSelectionSkateId.value).toBe(1)
+
+    expect(system.chooseStorageLocation('B1.1')).toBe(true)
+    expect(system.selectingStorageLocation.value).toBe(false)
+    expect(system.storageSelectionSkateId.value).toBe(1)
+
+    // Regalfach des Neuanlageformulars unverändert erhalten
+    expect(system.selectedStorageLocation.value).toBe('C1.1')
+
+    // Die Auswahl allein löst noch keine Speicherung aus
+    expect(updateSkateStorage).not.toHaveBeenCalled()
+  })
+
+  // Bisheriges Regalfach auch ohne zusätzliche freie Kapazität erlauben
+  it('erlaubt die Auswahl des bisherigen vollständig belegten Regalfachs', () => {
+    system.skates.value = skates
+
+    system.storageLocations.value = locations.map(location =>
+      location.code === 'A1.1'
+        ? { ...location, occupiedPairs: 10, freeCapacity: 0 }
+        : location
+    )
+
+    system.beginStorageSelection(3, 1)
+
+    expect(system.chooseStorageLocation('A1.1')).toBe(true)
+    expect(system.selectingStorageLocation.value).toBe(false)
+    expect(updateSkateStorage).not.toHaveBeenCalled()
+  })
+
+  // Unzureichende Kapazität beim Lagerortwechsel ablehnen
+  it('lehnt ein ungeeignetes Zielregalfach beim Lagerortwechsel ab', () => {
+    system.skates.value = skates
+
+    system.storageLocations.value = locations.map(location =>
+      location.code === 'B1.1'
+        ? { ...location, occupiedPairs: 8, freeCapacity: 2 }
+        : location
+    )
+
+    system.beginStorageSelection(3, 1)
+
+    expect(system.chooseStorageLocation('B1.1')).toBe(false)
+    expect(system.selectingStorageLocation.value).toBe(true)
+    expect(system.storageSelectionSkateId.value).toBe(1)
+    expect(updateSkateStorage).not.toHaveBeenCalled()
+  })
+
+  // Regalfachauswahl für einen unbekannten Bestand verhindern
+  it('lehnt die Regalfachauswahl für einen unbekannten Bestand ab', () => {
+    system.skates.value = skates
+    system.storageLocations.value = locations
+
+    system.beginStorageSelection(3, 99999)
+
+    expect(system.chooseStorageLocation('B1.1')).toBe(false)
+    expect(system.selectingStorageLocation.value).toBe(true)
+    expect(updateSkateStorage).not.toHaveBeenCalled()
+  })
+
+  // Verschiebezuordnung beim Abbruch oder Wechsel zur Neuanlage zurücksetzen
+  it('setzt die Bestandszuordnung der Regalfachauswahl zurück', () => {
+    system.selectedStorageLocation.value = 'C1.1'
+
+    system.beginStorageSelection(3, 1)
+    system.cancelStorageSelection()
+
+    expect(system.selectingStorageLocation.value).toBe(false)
+    expect(system.storageSelectionSkateId.value).toBeNull()
+    expect(system.selectedStorageLocation.value).toBe('C1.1')
+
+    // Neue Regalfachauswahl darf keine alte Bestands-ID übernehmen
+    system.beginStorageSelection(3, 1)
+    system.beginStorageSelection(2)
+
+    expect(system.storageSelectionSkateId.value).toBeNull()
+    expect(system.requiredStorageCapacity.value).toBe(2)
+    expect(system.selectingStorageLocation.value).toBe(true)
+  })
+
+  // Lagerortwechsel speichern und betroffene Anwendungsdaten aktualisieren
+  it('aktualisiert den Lagerort eines Schlittschuhbestands erfolgreich', async () => {
+    const updatedSkate = {
+      ...skates[0],
+      storageLocation: 'B1.1',
+    }
+
+    const updatedSkates = skates.map(skate =>
+      skate.id === updatedSkate.id ? updatedSkate : skate
+    )
+
+    // Aktualisierte Belegung des Quell- und Zielregalfachs vorbereiten
+    const updatedLocations = locations.map(location => {
+      if (location.code === 'A1.1') {
+        return { ...location, occupiedPairs: 0, freeCapacity: 10 }
+      }
+
+      if (location.code === 'B1.1') {
+        return { ...location, occupiedPairs: 5, freeCapacity: 5 }
+      }
+
+      return location
+    })
+
+    system.skates.value = skates
+    system.storageLocations.value = locations
+    system.selectedStorageLocation.value = 'C1.1'
+
+    updateSkateStorage.mockResolvedValue(updatedSkate)
+    getAllSkates.mockResolvedValue(updatedSkates)
+    getAllStorageLocations.mockResolvedValue(updatedLocations)
+
+    const result = await system.updateStorageLocation(1, 'B1.1')
+
+    // Korrekten API-Aufruf und erneutes Laden überprüfen
+    expect(updateSkateStorage).toHaveBeenCalledOnce()
+    expect(updateSkateStorage).toHaveBeenCalledWith(1, {
+      storageLocation: 'B1.1',
+    })
+
+    expect(getAllSkates).toHaveBeenCalledOnce()
+    expect(getAllStorageLocations).toHaveBeenCalledOnce()
+
+    expect(result).toEqual({
+      ok: true,
+      result: updatedSkate,
+    })
+
+    expect(system.skates.value).toEqual(updatedSkates)
+    expect(system.storageLocations.value).toEqual(updatedLocations)
+
+    // Bestandskennzahlen müssen unverändert bleiben
+    expect(system.totalPairs.value).toBe(10)
+    expect(system.availablePairs.value).toBe(10)
+
+    // Aktualisierte Kapazitäten beider Regale überprüfen
+    expect(system.shelfCapacity.value).toEqual([
+      { shelf: 'A', occupied: 5, maximum: 20 },
+      { shelf: 'B', occupied: 5, maximum: 10 },
+      { shelf: 'C', occupied: 0, maximum: 10 },
+    ])
+
+    expect(system.selectedStorageLocation.value).toBe('C1.1')
+
+    expect(system.success.value)
+      .toBe('Regalfach von Bestand #1 erfolgreich aktualisiert!')
+
+    expect(system.error.value).toBe('')
+  })
+
+  // Fehlgeschlagenen Lagerortwechsel ohne Datenaktualisierung behandeln
+  it('behandelt Fehler beim Lagerortwechsel', async () => {
+    system.skates.value = skates
+    system.storageLocations.value = locations
+    system.selectedStorageLocation.value = 'C1.1'
+
+    updateSkateStorage.mockRejectedValue(
+      new Error('Schlittschuhe existieren bereits im Regalfach.')
+    )
+
+    const result = await system.updateStorageLocation(1, 'B1.1')
+
+    expect(result).toEqual({
+      ok: false,
+      result: null,
+    })
+
+    expect(system.error.value)
+      .toBe('Schlittschuhe existieren bereits im Regalfach.')
+
+    expect(system.success.value).toBe('')
+
+    // Keine Datenaktualisierung nach abgelehntem Lagerortwechsel
+    expect(getAllSkates).not.toHaveBeenCalled()
+    expect(getAllStorageLocations).not.toHaveBeenCalled()
+
+    expect(system.skates.value).toEqual(skates)
+    expect(system.storageLocations.value).toEqual(locations)
+    expect(system.selectedStorageLocation.value).toBe('C1.1')
+  })
+
+  // Erfolgreichen Lagerortwechsel trotz nachfolgendem Ladefehler bestätigen
+  it('unterscheidet erfolgreichen Lagerortwechsel und fehlgeschlagene Datenaktualisierung', async () => {
+    const updatedSkate = {
+      ...skates[0],
+      storageLocation: 'B1.1',
+    }
+
+    const updatedSkates = skates.map(skate =>
+      skate.id === updatedSkate.id ? updatedSkate : skate
+    )
+
+    system.skates.value = skates
+    system.storageLocations.value = locations
+
+    updateSkateStorage.mockResolvedValue(updatedSkate)
+    getAllSkates.mockResolvedValue(updatedSkates)
+
+    getAllStorageLocations.mockRejectedValue(
+      new Error('Lagerorte konnten nicht geladen werden.')
+    )
+
+    const result = await system.updateStorageLocation(1, 'B1.1')
+
+    expect(result).toEqual({
+      ok: true,
+      result: updatedSkate,
+    })
+
+    expect(system.success.value)
+      .toBe('Regalfach von Bestand #1 erfolgreich aktualisiert!')
+
+    expect(system.error.value).toBe(
+      'Speichern erfolgreich, aber die Anzeige konnte nicht aktualisiert werden: Lagerorte konnten nicht geladen werden.'
+    )
+
+    // Erfolgreich geladene Bestandsdaten übernehmen
+    expect(system.skates.value).toEqual(updatedSkates)
+    expect(system.totalPairs.value).toBe(10)
+    expect(system.availablePairs.value).toBe(10)
 
     // Bisherige Lagerdaten bei fehlgeschlagenem Abruf erhalten
     expect(system.storageLocations.value).toEqual(locations)

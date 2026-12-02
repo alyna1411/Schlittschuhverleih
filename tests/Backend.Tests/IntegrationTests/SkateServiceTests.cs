@@ -589,4 +589,358 @@ public class SkateServiceTests
 
         return skate.Id;
     }
+    
+    // Lagerort wechseln und unveränderte Bestandsdaten überprüfen
+    [Theory]
+    [InlineData(5, 0, "B1.1")]
+    [InlineData(3, 5, "B1.1")]
+    [InlineData(0, 0, " b1.1 ")]
+    public async Task UpdateStorageAsync_ShouldSaveChangedStorage(
+        int available,
+        int targetOccupied,
+        string targetCode)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareStorageTestAsync(
+            database, available, targetOccupied);
+
+        var service = TestServiceFactory.CreateSkateService(
+            database.Context);
+
+        // Lagerortwechsel über den Service durchführen
+        var result = await service.UpdateStorageAsync(
+            id,
+            new UpdateSkateStorageDto
+            {
+                StorageLocation = targetCode
+            });
+
+        // Zurückgegebene Bestandsdaten überprüfen
+        Assert.NotNull(result);
+        Assert.Equal(id, result.Id);
+        Assert.Equal("Eiskunstlauf", result.Type);
+        Assert.Equal("Damen", result.Category);
+        Assert.Equal("Weiß", result.Color);
+        Assert.Equal(38, result.Size);
+        Assert.Equal(5, result.TotalQuantity);
+        Assert.Equal(available, result.AvailableQuantity);
+        Assert.Equal("B1.1", result.StorageLocation);
+
+        // Tatsächlich gespeicherten Lagerort und Bestandsmengen überprüfen
+        var saved = await database.Context.Skates
+            .AsNoTracking()
+            .Include(s => s.StorageLocationEntity)
+            .SingleAsync(s => s.Id == id);
+
+        Assert.Equal("B1.1", saved.StorageLocationEntity.Code);
+        Assert.Equal(5, saved.TotalQuantity);
+        Assert.Equal(available, saved.AvailableQuantity);
+
+        // Anzahl der ausgeliehenen Paare muss unverändert bleiben
+        Assert.Equal(
+            5 - available,
+            saved.TotalQuantity - saved.AvailableQuantity);
+
+        // Aktualisierte Belegung des Quell- und Zielregalfachs überprüfen
+        await AssertStorageOccupancyAsync(
+            database, 5, targetOccupied + 5);
+    }
+
+    // Gesamten Bestand einschließlich ausgeliehener Paare berücksichtigen
+    [Fact]
+    public async Task UpdateStorageAsync_ShouldRejectExceededCapacity()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareStorageTestAsync(
+            database, available: 3, targetOccupied: 6);
+
+        var service = TestServiceFactory.CreateSkateService(
+            database.Context);
+
+        // Drei verfügbare Paare würden passen, der Gesamtbestand jedoch nicht
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.UpdateStorageAsync(
+                id,
+                new UpdateSkateStorageDto
+                {
+                    StorageLocation = "B1.1"
+                }));
+
+        Assert.Equal(
+            "Das Regalfach hat nicht genügend freie Slots.",
+            exception.Message);
+
+        // Ursprünglichen Lagerort und unveränderte Mengen überprüfen
+        await AssertOriginalStorageAsync(database, id, 3);
+
+        await AssertStorageOccupancyAsync(database, 10, 6);
+    }
+
+    // Identische Schlittschuhkombination im Zielregalfach verhindern
+    [Fact]
+    public async Task UpdateStorageAsync_ShouldRejectDuplicate()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareStorageTestAsync(
+            database,
+            available: 5,
+            targetOccupied: 5,
+            duplicate: true);
+
+        var service = TestServiceFactory.CreateSkateService(
+            database.Context);
+
+        // Lagerortwechsel trotz identischem Bestand im Zielregalfach versuchen
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.UpdateStorageAsync(
+                id,
+                new UpdateSkateStorageDto
+                {
+                    StorageLocation = "B1.1"
+                }));
+
+        Assert.Equal(
+            "Schlittschuhe existieren bereits im Regalfach.",
+            exception.Message);
+
+        // Sicherstellen, dass kein Bestand verschoben oder zusammengeführt wurde
+        await AssertOriginalStorageAsync(database, id, 5);
+
+        Assert.Equal(3, await database.Context.Skates.CountAsync());
+
+        await AssertStorageOccupancyAsync(database, 10, 5);
+    }
+
+    // Wechsel in dasselbe Regalfach ohne Kapazitätskonflikt ermöglichen
+    [Fact]
+    public async Task UpdateStorageAsync_ShouldAllowSameStorageLocation()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareStorageTestAsync(
+            database, available: 3, targetOccupied: 0);
+
+        var service = TestServiceFactory.CreateSkateService(
+            database.Context);
+
+        // Quellregalfach ist bereits vollständig belegt
+        var result = await service.UpdateStorageAsync(
+            id,
+            new UpdateSkateStorageDto
+            {
+                StorageLocation = "A1.1"
+            });
+
+        Assert.NotNull(result);
+        Assert.Equal(id, result.Id);
+        Assert.Equal("A1.1", result.StorageLocation);
+        Assert.Equal(5, result.TotalQuantity);
+        Assert.Equal(3, result.AvailableQuantity);
+
+        await AssertOriginalStorageAsync(database, id, 3);
+
+        await AssertStorageOccupancyAsync(database, 10, 0);
+    }
+
+    // Ungültige Zielregalfachcodes auf Serviceebene ablehnen
+    [Theory]
+    [InlineData("D1.1")]
+    [InlineData("")]
+    [InlineData(null)]
+    public async Task UpdateStorageAsync_ShouldRejectInvalidStorageCode(
+        string? code)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareStorageTestAsync(
+            database, available: 5, targetOccupied: 0);
+
+        var service = TestServiceFactory.CreateSkateService(
+            database.Context);
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.UpdateStorageAsync(
+                id,
+                new UpdateSkateStorageDto
+                {
+                    StorageLocation = code!
+                }));
+
+        Assert.Equal(
+            "Ungültiger Regalfachcode.",
+            exception.Message);
+
+        await AssertOriginalStorageAsync(database, id, 5);
+
+        await AssertStorageOccupancyAsync(database, 10, 0);
+    }
+
+    // Formal gültiges, aber nicht vorhandenes Zielregalfach ablehnen
+    [Fact]
+    public async Task UpdateStorageAsync_ShouldRejectUnknownStorageLocation()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareStorageTestAsync(
+            database, available: 5, targetOccupied: 0);
+
+        var service = TestServiceFactory.CreateSkateService(
+            database.Context);
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.UpdateStorageAsync(
+                id,
+                new UpdateSkateStorageDto
+                {
+                    StorageLocation = "C1.1"
+                }));
+
+        Assert.Equal(
+            "Zielregalfach existiert nicht.",
+            exception.Message);
+
+        await AssertOriginalStorageAsync(database, id, 5);
+
+        await AssertStorageOccupancyAsync(database, 10, 0);
+    }
+
+    // Bei einer unbekannten Bestands-ID keinen Bestand zurückgeben
+    [Fact]
+    public async Task UpdateStorageAsync_ShouldReturnNullForUnknownId()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareStorageTestAsync(
+            database, available: 5, targetOccupied: 0);
+
+        var service = TestServiceFactory.CreateSkateService(
+            database.Context);
+
+        var result = await service.UpdateStorageAsync(
+            99999,
+            new UpdateSkateStorageDto
+            {
+                StorageLocation = "B1.1"
+            });
+
+        Assert.Null(result);
+
+        await AssertOriginalStorageAsync(database, id, 5);
+
+        Assert.Equal(2, await database.Context.Skates.CountAsync());
+
+        await AssertStorageOccupancyAsync(database, 10, 0);
+    }
+
+    // Gemeinsame Testdaten für Lagerortwechsel vorbereiten
+    private static async Task<int> PrepareStorageTestAsync(
+        TestDatabase database,
+        int available,
+        int targetOccupied,
+        bool duplicate = false)
+    {
+        // Quell- und Zielregalfach vorbereiten
+        var source = new StorageLocation
+        {
+            Code = "A1.1",
+            MaxCapacity = 10
+        };
+
+        var target = new StorageLocation
+        {
+            Code = "B1.1",
+            MaxCapacity = 10
+        };
+
+        database.Context.StorageLocations.AddRange(source, target);
+
+        // Zu verschiebenden Bestand vorbereiten
+        var skate = new Skate
+        {
+            Type = "Eiskunstlauf",
+            Category = "Damen",
+            Color = "Weiß",
+            Size = 38,
+            TotalQuantity = 5,
+            AvailableQuantity = available,
+            StorageLocationEntity = source
+        };
+
+        // Weiteren Bestand im Quellregalfach vorbereiten
+        var otherSkate = new Skate
+        {
+            Type = "Eishockey",
+            Category = "Herren",
+            Color = "Rot",
+            Size = 42,
+            TotalQuantity = 5,
+            AvailableQuantity = 5,
+            StorageLocationEntity = source
+        };
+
+        database.Context.Skates.AddRange(skate, otherSkate);
+
+        // Zielregalfach bei Bedarf mit einem weiteren Bestand belegen
+        if (targetOccupied > 0)
+        {
+            database.Context.Skates.Add(new Skate
+            {
+                Type = duplicate ? "Eiskunstlauf" : "Freizeit",
+                Category = duplicate ? "Damen" : "Unisex",
+                Color = duplicate ? "Weiß" : "Blau",
+                Size = duplicate ? 38 : 40,
+                TotalQuantity = targetOccupied,
+                AvailableQuantity = targetOccupied,
+                StorageLocationEntity = target
+            });
+        }
+
+        await database.Context.SaveChangesAsync();
+
+        // Erneutes Laden der Entitäten über das Repository erzwingen
+        database.Context.ChangeTracker.Clear();
+
+        return skate.Id;
+    }
+
+    // Ursprünglichen Lagerort und unveränderte Bestandsmengen überprüfen
+    private static async Task AssertOriginalStorageAsync(
+        TestDatabase database,
+        int id,
+        int available)
+    {
+        var saved = await database.Context.Skates
+            .AsNoTracking()
+            .Include(s => s.StorageLocationEntity)
+            .SingleAsync(s => s.Id == id);
+
+        Assert.Equal("A1.1", saved.StorageLocationEntity.Code);
+        Assert.Equal(5, saved.TotalQuantity);
+        Assert.Equal(available, saved.AvailableQuantity);
+    }
+
+    // Tatsächliche Lagerbelegung direkt aus der Datenbank überprüfen
+    private static async Task AssertStorageOccupancyAsync(
+        TestDatabase database,
+        int expectedSource,
+        int expectedTarget)
+    {
+        int sourceOccupied = await database.Context.Skates
+            .Where(s => s.StorageLocationEntity.Code == "A1.1")
+            .SumAsync(s => s.TotalQuantity);
+
+        int targetOccupied = await database.Context.Skates
+            .Where(s => s.StorageLocationEntity.Code == "B1.1")
+            .SumAsync(s => s.TotalQuantity);
+
+        Assert.Equal(expectedSource, sourceOccupied);
+        Assert.Equal(expectedTarget, targetOccupied);
+
+        Assert.Equal(
+            expectedSource + expectedTarget,
+            await database.Context.Skates.SumAsync(s => s.TotalQuantity));
+    }
 }

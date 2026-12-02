@@ -6,6 +6,7 @@ const props = defineProps({
   locations: { type: Array, default: () => [] },
   selectionMode: { type: Boolean, default: false },
   requiredCapacity: { type: Number, default: 1 },
+  currentLocation: { type: String, default: '' },
 })
 
 const emit = defineEmits(['choose-location'])
@@ -29,12 +30,15 @@ const capacityTotal = computed(() =>
   visibleLocations.value.reduce((sum, l) => sum + l.maxCapacity, 0)
 )
 
-// Prüfen, ob ein Regalfach für die Bestandserfassung geeignet ist
+// Prüfen, ob ein Regalfach für die Neuanlage oder den Lagerortwechsel geeignet ist
 function canSelect(location) {
   return props.selectionMode &&
     Number.isInteger(props.requiredCapacity) &&
     props.requiredCapacity >= 1 &&
-    location.freeCapacity >= props.requiredCapacity
+    (
+      location.code === props.currentLocation ||
+      location.freeCapacity >= props.requiredCapacity
+    )
 }
 
 // Geeignetes Regalfach an die übergeordnete Komponente weitergeben
@@ -147,9 +151,11 @@ function status(location) {
           class="storage-slot-choice"
         >
           {{
-            canSelect(location)
-              ? 'Dieses Regalfach wählen'
-              : 'Nicht genügend freie Slots'
+            location.code === currentLocation
+              ? 'Aktuelles Regalfach'
+              : canSelect(location)
+                ? 'Dieses Regalfach wählen'
+                : 'Nicht genügend freie Slots'
           }}
         </span>
       </component>

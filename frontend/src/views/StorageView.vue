@@ -1,4 +1,5 @@
 <script setup>
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import StorageOverview from '../features/storage/StorageOverview.vue'
 import { useRentalSystem } from '../composables/useRentalSystem'
@@ -7,15 +8,65 @@ import { useRentalSystem } from '../composables/useRentalSystem'
 const system = useRentalSystem()
 const router = useRouter()
 
-// Geeignetes Regalfach auswählen und zur Bestandserfassung zurückkehren
+// Laufenden Speichervorgang bei einem Lagerortwechsel verfolgen
+const isUpdating = ref(false)
+
+// Zu verschiebenden Bestand und dessen bisherigen Lagerort ermitteln
+const selectedSkate = computed(() => system.skates.value.find(
+  skate => skate.id === system.storageSelectionSkateId.value,
+))
+
+const currentStorageLocation = computed(() =>
+  selectedSkate.value?.storageLocation ?? ''
+)
+
+// Geeignetes Regalfach auswählen und gegebenenfalls Lagerort ändern
 async function chooseLocation(code) {
+  if (isUpdating.value) return
+
+  // Auswahlzustand vor der Bestätigung sichern
+  const skateId = system.storageSelectionSkateId.value
+  const originalLocation = currentStorageLocation.value
+
   if (!system.chooseStorageLocation(code)) return
 
-  await router.push('/skates')
+  // Lagerortwechsel nur bei einem tatsächlich anderen Regalfach speichern
+  if (skateId !== null && code !== originalLocation) {
+    isUpdating.value = true
+
+    try {
+      const result = await system.updateStorageLocation(skateId, code)
+
+      // Bei einem Konflikt die Auswahl eines anderen Regalfachs ermöglichen
+      if (!result.ok) {
+        const skate = system.skates.value.find(item => item.id === skateId)
+
+        if (router.currentRoute.value.path === '/storage' && skate) {
+          system.beginStorageSelection(skate.totalQuantity, skateId)
+        } else {
+          system.cancelStorageSelection()
+        }
+
+        return
+      }
+    } finally {
+      isUpdating.value = false
+    }
+  }
+
+  // Auswahlzustand zurücksetzen, ohne das Erfassungsformular zu verändern
+  system.cancelStorageSelection()
+
+  // Nur bei weiterhin geöffneter Regalübersicht zum Bestand zurückkehren
+  if (router.currentRoute.value.path === '/storage') {
+    await router.push('/skates')
+  }
 }
 
 // Regalfachauswahl abbrechen und zur Bestandserfassung zurückkehren
 async function cancelSelection() {
+  if (isUpdating.value) return
+
   system.cancelStorageSelection()
 
   await router.push('/skates')
@@ -31,11 +82,26 @@ async function cancelSelection() {
 
   <!-- Hinweise und Abbruchmöglichkeit während der Regalfachauswahl -->
   <section
-    v-if="system.selectingStorageLocation.value"
+    v-if="system.selectingStorageLocation.value || isUpdating"
     class="panel"
   >
     <div class="panel-body storage-selection-guide">
-      <p>
+      <!-- Status während eines laufenden Lagerortwechsels -->
+      <p v-if="isUpdating" role="status">
+        Lagerort wird aktualisiert …
+      </p>
+
+      <!-- Hinweise zum Lagerortwechsel eines vorhandenen Bestands -->
+      <p v-else-if="selectedSkate">
+        Wähle für Bestand
+        <strong>#{{ selectedSkate.id }}</strong>
+        ein Regalfach mit mindestens
+        <strong>{{ system.requiredStorageCapacity.value }}</strong>
+        freien Slot(s).
+      </p>
+
+      <!-- Hinweise zur Regalfachauswahl bei einer Neuanlage -->
+      <p v-else>
         Wähle ein Regalfach mit mindestens
         <strong>{{ system.requiredStorageCapacity.value }}</strong>
         freien Slot(s).
@@ -44,6 +110,7 @@ async function cancelSelection() {
       <button
         type="button"
         class="btn btn-secondary"
+        :disabled="isUpdating"
         @click="cancelSelection"
       >
         Auswahl abbrechen
@@ -102,6 +169,7 @@ async function cancelSelection() {
         :locations="system.storageLocations.value"
         :selection-mode="system.selectingStorageLocation.value"
         :required-capacity="system.requiredStorageCapacity.value"
+        :current-location="currentStorageLocation"
         @choose-location="chooseLocation"
       />
     </div>

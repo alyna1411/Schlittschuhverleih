@@ -55,6 +55,14 @@ async function openStoragePicker(quantity) {
   await router.push('/storage')
 }
 
+// Regalfachauswahl für den Lagerortwechsel eines vorhandenen Bestands öffnen
+async function openInventoryStoragePicker(skate) {
+  if (isSubmitting.value) return
+
+  system.beginStorageSelection(skate.totalQuantity, skate.id)
+  await router.push('/storage')
+}
+
 // Zur Bestandstabelle scrollen
 function showInventory() {
   inventory.value?.scrollIntoView({
@@ -68,7 +76,7 @@ function showInventory() {
   <!-- Seitenüberschrift -->
   <header class="page-header">
     <h1>Schlittschuhbestand</h1>
-    <p>Schlittschuhe hinzufügen, anzeigen und Bestandsmengen ändern</p>
+    <p>Schlittschuhe hinzufügen, Bestandsmengen ändern und Lagerorte wechseln</p>
   </header>
 
   <!-- Übersicht der aktuellen Bestandsmengen -->
@@ -124,6 +132,7 @@ function showInventory() {
         :skates="system.skates.value"
         :is-updating="isSubmitting"
         @update-quantity="updateQuantity"
+        @choose-storage-for-skate="openInventoryStoragePicker"
       />
     </div>
   </section>

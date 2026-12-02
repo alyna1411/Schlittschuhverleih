@@ -80,7 +80,7 @@ describe('SkateList', () => {
 
     const cells = row.findAll('td')
 
-    expect(cells.slice(1, 9).map(cell => cell.text())).toEqual([
+    expect(cells.slice(1, 8).map(cell => cell.text())).toEqual([
       '#1',
       'Eiskunstlauf',
       'Damen',
@@ -88,8 +88,10 @@ describe('SkateList', () => {
       'Weiß',
       '5',
       '5',
-      'A1.1',
     ])
+
+    // Regalfachcode unabhängig von der Bearbeitungsschaltfläche prüfen
+    expect(cells[8].get('span').text()).toBe('A1.1')
 
     expect(wrapper.get('.inventory-filter-count').text())
       .toBe('4 von 4 Einträgen')
@@ -326,7 +328,7 @@ describe('SkateList', () => {
   })
 
   // Mengenänderungen während eines laufenden Speichervorgangs verhindern
-  it('deaktiviert alle Mengenänderungsbuttons während der Speicherung', async () => {
+  it('deaktiviert alle Bearbeitungsschaltflächen während der Speicherung', async () => {
     const wrapper = mount(SkateList, {
       props: {
         skates,
@@ -336,7 +338,7 @@ describe('SkateList', () => {
 
     const buttons = wrapper.findAll('.table-actions button')
 
-    expect(buttons).toHaveLength(8)
+    expect(buttons).toHaveLength(12)
 
     for (const button of buttons) {
       expect(button.element.disabled).toBe(true)
@@ -345,6 +347,7 @@ describe('SkateList', () => {
     }
 
     expect(wrapper.emitted('update-quantity')).toBeUndefined()
+    expect(wrapper.emitted('choose-storage-for-skate')).toBeUndefined()
   })
 
   // Zulässige Bestandsänderungen nach Abschluss der Speicherung ermöglichen
@@ -382,6 +385,28 @@ describe('SkateList', () => {
     expect(wrapper.get(
       'button[aria-label="Bestand #2 reduzieren"]'
     ).element.disabled).toBe(true)
+  })
+
+  // Lagerortwechsel mit den vollständigen Bestandsdaten an die View melden
+  it.each([1, 2])('meldet den Lagerortwechsel für Bestand #%s', async (id) => {
+    const wrapper = mount(SkateList, {
+      props: { skates },
+    })
+
+    const button = wrapper.get(
+      `button[aria-label="Regalfach für Bestand #${id} bearbeiten"]`
+    )
+
+    expect(button.element.disabled).toBe(false)
+
+    await button.trigger('click')
+
+    // Vollständigen Bestand einschließlich Gesamtmenge übergeben
+    expect(wrapper.emitted('choose-storage-for-skate')).toEqual([
+      [skates.find(skate => skate.id === id)],
+    ])
+
+    expect(wrapper.emitted('update-quantity')).toBeUndefined()
   })
 
   // Bildvorschau mit tatsächlicher Modellbeschreibung öffnen und schließen

@@ -29,7 +29,7 @@ public static class StorageRules
     }
 
     // Prüft, ob ein Bestand unter Berücksichtigung der verfügbaren Menge 
-    // und des Mindestbestand reduziert werden darf
+    // und des Mindestbestands reduziert werden darf
     public static bool CanReduceQuantity(
         int totalQuantity,
         int availableQuantity,

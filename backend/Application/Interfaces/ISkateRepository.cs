@@ -13,13 +13,15 @@ public interface ISkateRepository
     // Gesamtbelegung eines Regalfachs ermitteln
     Task<int> GetOccupiedPairsAsync(int storageLocationId);
 
-    // Prüfen, ob dieselbe Kombination im Regalfach existiert
+    // Prüfen, ob dieselbe Kombination im Regalfach existiert,
+    // optional unter Ausschluss eines bestimmten Bestands
     Task<bool> ExistsDuplicateAsync(
         string type,
         string category,
         string color,
         int size,
-        int storageLocationId);
+        int storageLocationId,
+        int? excludeSkateId = null);
 
     // Neuen Bestand zur Speicherung vormerken
     Task AddAsync(Skate skate);

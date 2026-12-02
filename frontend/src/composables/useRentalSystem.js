@@ -1,5 +1,8 @@
 import { computed, inject, ref, watch } from 'vue'
-import { getAllSkates, createSkate, updateSkateQuantity } from '../services/skateApi'
+import {
+  getAllSkates, createSkate, updateSkateQuantity,
+  updateSkateStorage,
+} from '../services/skateApi'
 import { getAllStorageLocations } from '../services/storageApi'
 
 export const rentalSystemKey = Symbol('rental-system')
@@ -20,31 +23,50 @@ export function createRentalSystem() {
   const selectedStorageLocation = ref('')
   const selectingStorageLocation = ref(false)
   const requiredStorageCapacity = ref(1)
+  const storageSelectionSkateId = ref(null)
 
-  // Regalfachauswahl mit benötigter Lagerkapazität starten
-  function beginStorageSelection(quantity) {
+  // Regalfachauswahl für Neuanlage oder Lagerortwechsel starten
+  function beginStorageSelection(quantity, skateId = null) {
     requiredStorageCapacity.value = Number(quantity)
+    storageSelectionSkateId.value = skateId
     selectingStorageLocation.value = true
   }
 
+  // Zielregalfach unter Berücksichtigung des Auswahlmodus prüfen
   function chooseStorageLocation(location) {
     if (!selectingStorageLocation.value) return false
 
-    // Nur vorhandene, ausreichend freie Fächer können ausgewählt werden.
+    // Vorhandenes Regalfach und gegebenenfalls zu verschiebenden Bestand ermitteln
     const slot = storageLocations.value.find(item => item.code === location)
+    const currentSkate = skates.value.find(
+      skate => skate.id === storageSelectionSkateId.value,
+    )
 
+    // Lagerortwechsel eines nicht vorhandenen Bestands verhindern
+    if (storageSelectionSkateId.value !== null && !currentSkate) return false
+
+    // Beim bisherigen Regalfach ist keine zusätzliche Kapazität erforderlich
+    const unchangedLocation = currentSkate?.storageLocation === location
+
+    // Nur vorhandene, ausreichend freie Fächer können ausgewählt werden.
     if (!slot || !Number.isInteger(requiredStorageCapacity.value) ||
         requiredStorageCapacity.value < 1 ||
-        slot.freeCapacity < requiredStorageCapacity.value) return false
+        (!unchangedLocation &&
+         slot.freeCapacity < requiredStorageCapacity.value)) return false
 
-    selectedStorageLocation.value = location
+    // Beim Verschieben die Regalfachauswahl des Neuanlageformulars erhalten
+    if (storageSelectionSkateId.value === null) {
+      selectedStorageLocation.value = location
+    }
+
     selectingStorageLocation.value = false
     return true
   }
 
-  // Regalfachauswahl abbrechen
+  // Regalfachauswahl abbrechen und Verschiebezuordnung zurücksetzen
   function cancelStorageSelection() {
     selectingStorageLocation.value = false
+    storageSelectionSkateId.value = null
   }
 
   // Ausgewähltes Regalfach zurücksetzen
@@ -144,11 +166,21 @@ export function createRentalSystem() {
     )
   }
 
+  // Lagerort wechseln und Bestands- sowie Lagerdaten aktualisieren
+  function updateStorageLocation(id, storageLocation) {
+    return runAction(
+      () => updateSkateStorage(id, { storageLocation }),
+      [loadSkates, loadStorage],
+      `Regalfach von Bestand #${id} erfolgreich aktualisiert!`,
+    )
+  }
+
   return {
     skates, storageLocations, error, success,
     selectedStorageLocation, selectingStorageLocation, requiredStorageCapacity,
+    storageSelectionSkateId,
     beginStorageSelection, chooseStorageLocation, cancelStorageSelection, clearSelectedStorageLocation,
     totalPairs, availablePairs, shelfCapacity,
-    closeToast, loadAll, addSkate, updateQuantity,
+    closeToast, loadAll, addSkate, updateQuantity, updateStorageLocation,
   }
 }

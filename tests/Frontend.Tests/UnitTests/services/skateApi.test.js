@@ -4,6 +4,7 @@ import {
   getAllSkates,
   createSkate,
   updateSkateQuantity,
+  updateSkateStorage,
 } from '../../../../frontend/src/services/skateApi.js'
 
 // Zentralen HTTP-Client durch einen Mock ersetzen
@@ -162,4 +163,49 @@ describe('skateApi', () => {
     )
   })
 
+  // Lagerortwechsel mittels PATCH und serialisierten Daten übermitteln
+  it('aktualisiert den Lagerort eines Schlittschuhbestands', async () => {
+    const data = {
+      storageLocation: 'B1.1',
+    }
+
+    const updatedSkate = {
+      id: 1,
+      type: 'Eiskunstlauf',
+      category: 'Damen',
+      color: 'Weiß',
+      size: 38,
+      totalQuantity: 4,
+      availableQuantity: 2,
+      storageLocation: 'B1.1',
+    }
+
+    apiRequest.mockResolvedValue(updatedSkate)
+
+    const result = await updateSkateStorage(1, data)
+
+    // Korrekten Endpunkt, HTTP-Methode und Anfrageinhalt überprüfen
+    expect(apiRequest).toHaveBeenCalledOnce()
+    expect(apiRequest).toHaveBeenCalledWith('/skates/1/storage', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    })
+
+    // Aktualisierte Bestandsdaten unverändert zurückgeben
+    expect(result).toEqual(updatedSkate)
+  })
+
+  // Fachliche Fehlermeldungen beim Lagerortwechsel weitergeben
+  it.each([
+    'Das Regalfach hat nicht genügend freie Slots.',
+    'Schlittschuhe existieren bereits im Regalfach.',
+  ])('gibt Fehler beim Lagerortwechsel weiter: %s', async (message) => {
+    const data = {
+      storageLocation: 'B1.1',
+    }
+
+    apiRequest.mockRejectedValue(new Error(message))
+
+    await expect(updateSkateStorage(1, data)).rejects.toThrow(message)
+  })
 })
