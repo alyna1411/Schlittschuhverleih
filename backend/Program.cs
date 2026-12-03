@@ -27,8 +27,10 @@ builder.Services.AddDbContext<SkateDbContext>(options =>
 
 // Services und Repositories registrieren
 builder.Services.AddScoped<SkateService>();
+builder.Services.AddScoped<RentalService>();
 builder.Services.AddScoped<StorageService>();
 builder.Services.AddScoped<ISkateRepository, SkateRepository>();
+builder.Services.AddScoped<IRentalRepository, RentalRepository>();
 builder.Services.AddScoped<IStorageRepository, StorageRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 

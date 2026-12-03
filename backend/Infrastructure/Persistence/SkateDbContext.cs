@@ -18,6 +18,10 @@ public class SkateDbContext : DbContext
     public DbSet<Skate> Skates =>
         Set<Skate>();
 
+    // Registrierte Entität: Rental
+    public DbSet<Rental> Rentals =>
+        Set<Rental>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Standardkonfiguration von EF Core übernehmen

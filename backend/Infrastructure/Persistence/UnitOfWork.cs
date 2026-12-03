@@ -16,4 +16,13 @@ public class UnitOfWork : IUnitOfWork
     {
         return await _db.SaveChangesAsync();
     }
+
+    // Gemeinsame Datenbanktransaktion starten
+    public async Task<IAppTransaction> BeginTransactionAsync()
+    {
+        var transaction =
+            await _db.Database.BeginTransactionAsync();
+
+        return new AppTransaction(transaction);
+    }
 }

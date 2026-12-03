@@ -1,0 +1,141 @@
+using System.Security.Cryptography;
+using backend.Application.DTOs.Rentals;
+using backend.Application.Interfaces;
+using backend.Domain.Entities;
+
+namespace backend.Application.Services;
+
+public class RentalService
+{
+    private readonly ISkateRepository _skateRepository;
+    private readonly IRentalRepository _rentalRepository;
+    private readonly IUnitOfWork _unitOfWork;
+
+    // Maximale Anzahl an Versuchen zur Rückgabecode-Generierung
+    private const int MaxReturnCodeAttempts = 10;
+
+    public RentalService(
+        ISkateRepository skateRepository,
+        IRentalRepository rentalRepository,
+        IUnitOfWork unitOfWork)
+    {
+        _skateRepository = skateRepository;
+        _rentalRepository = rentalRepository;
+        _unitOfWork = unitOfWork;
+    }
+
+    // Alle aktiven Ausleihen abrufen
+    public async Task<List<RentalResponseDto>> GetAllAsync()
+    {
+        var rentals = await _rentalRepository.GetAllAsync();
+
+        return rentals
+            .Select(ToResponseDto)
+            .ToList();
+    }
+
+    // Schlittschuhe ausleihen und eindeutigen Rückgabecode erstellen
+    public async Task<RentalResponseDto> CreateAsync(CreateRentalDto dto)
+    {
+        // Prüfen, ob eine gültige Schlittschuh-ID angegeben wurde
+        if (dto.SkateId < 1)
+            throw new ArgumentException("Ungültige Schlittschuh-ID.");
+
+        // Transaktion für Ausleihe und Bestandsänderung starten
+        await using var transaction =
+            await _unitOfWork.BeginTransactionAsync();
+
+        // Gewünschten Schlittschuhbestand zur Änderung laden
+        var skate =
+            await _skateRepository.GetByIdForUpdateAsync(dto.SkateId);
+
+        if (skate is null)
+            throw new ArgumentException("Schlittschuhe existieren nicht.");
+
+        // Ausleihe verhindern, wenn kein Paar mehr verfügbar ist
+        if (skate.AvailableQuantity < 1)
+        {
+            throw new InvalidOperationException(
+                "Schlittschuhe aktuell nicht verfügbar.");
+        }
+
+        // Eindeutigen Rückgabecode vor der Bestandsänderung erzeugen
+        string returnCode = await GenerateUniqueReturnCodeAsync();
+
+        // Verfügbaren Bestand um ein Paar reduzieren
+        skate.AvailableQuantity--;
+
+        // Neue aktive Ausleihe erstellen
+        var rental = new Rental
+        {
+            SkateId = skate.Id,
+            Skate = skate,
+            RentedAt = DateTime.UtcNow,
+            ReturnCode = returnCode
+        };
+
+        // Ausleihe und Bestandsänderung gemeinsam speichern
+        await _rentalRepository.AddAsync(rental);
+        await _unitOfWork.SaveChangesAsync();
+
+        // Transaktion nach erfolgreicher Speicherung abschließen
+        await transaction.CommitAsync();
+
+        // Ausleihdaten einschließlich Rückgabecode zurückgeben
+        return ToResponseDto(rental);
+    }
+
+    // Rückgabecode erzeugen und auf Eindeutigkeit prüfen
+    private async Task<string> GenerateUniqueReturnCodeAsync()
+    {
+        for (int attempt = 0; attempt < MaxReturnCodeAttempts; attempt++)
+        {
+            string returnCode = GenerateReturnCode();
+
+            if (!await _rentalRepository.ReturnCodeExistsAsync(returnCode))
+                return returnCode;
+        }
+
+        throw new InvalidOperationException(
+            "Es konnte kein eindeutiger Rückgabecode erzeugt werden.");
+    }
+
+    // Zufälligen Rückgabecode im Format XXXX-XXXX erzeugen
+    private static string GenerateReturnCode()
+    {
+        const string characters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+        Span<char> code = stackalloc char[9];
+
+        for (int i = 0; i < code.Length; i++)
+        {
+            if (i == 4)
+            {
+                code[i] = '-';
+                continue;
+            }
+
+            int index = RandomNumberGenerator.GetInt32(characters.Length);
+            code[i] = characters[index];
+        }
+
+        return new string(code);
+    }
+
+    // Gemeinsame Zuordnung vom Entity zum Response-DTO
+    private static RentalResponseDto ToResponseDto(Rental rental)
+    {
+        return new RentalResponseDto
+        {
+            Id = rental.Id,
+            SkateId = rental.SkateId,
+            Type = rental.Skate.Type,
+            Category = rental.Skate.Category,
+            Color = rental.Skate.Color,
+            Size = rental.Skate.Size,
+            RentedAt = DateTime.SpecifyKind(
+                rental.RentedAt, DateTimeKind.Utc),
+            ReturnCode = rental.ReturnCode
+        };
+    }
+}

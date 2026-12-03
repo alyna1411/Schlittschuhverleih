@@ -24,7 +24,7 @@ Trennung der Verantwortlichkeiten.
 - Validierung fachlicher Geschäftsregeln
 
 
-### Ausleihe und Rückgabe (geplant)
+### Ausleihe und Rückgabe (teilweise implementiert)
 
 - Ausleihe verfügbarer Schlittschuhe
 - Generierung eindeutiger Rückgabecodes
@@ -95,6 +95,8 @@ Schlittschuhverleih/
 │   ├── Application/
 │   │   ├── DTOs/
 │   │   │   ├── Rentals/
+│   │   │   │   ├── CreateRentalDto.cs
+│   │   │   │   └── RentalResponseDto.cs
 │   │   │   ├── Skates/
 │   │   │   │   ├── CreateSkateDto.cs
 │   │   │   │   ├── SkateResponseDto.cs
@@ -103,17 +105,21 @@ Schlittschuhverleih/
 │   │   │   └── Storage/
 │   │   │       └── StorageLocationResponseDto.cs
 │   │   ├── Interfaces/
+│   │   │   ├── IRentalRepository.cs
 │   │   │   ├── ISkateRepository.cs
 │   │   │   ├── IStorageRepository.cs
 │   │   │   └── IUnitOfWork.cs
 │   │   └── Services/
+│   │       ├── RentalService.cs
 │   │       ├── SkateService.cs
 │   │       └── StorageService.cs
 │   ├── Controllers/
+│   │   ├── RentalsController.cs
 │   │   ├── SkatesController.cs
 │   │   └── StorageController.cs
 │   ├── Domain/
 │   │   ├── Entities/
+│   │   │   ├── Rental.cs
 │   │   │   ├── Skate.cs
 │   │   │   └── StorageLocation.cs
 │   │   └── Rules/
@@ -123,14 +129,17 @@ Schlittschuhverleih/
 │   │   ├── Api/
 │   │   ├── Persistence/
 │   │   │   ├── Configurations/
+│   │   │   │   ├── RentalConfiguration.cs
 │   │   │   │   ├── SkateConfiguration.cs
 │   │   │   │   └── StorageLocationConfiguration.cs
 │   │   │   ├── Migrations/
 │   │   │   ├── Seed/
 │   │   │   │   └── StorageLocationSeeder.cs
+│   │   │   ├── AppTransaction.cs
 │   │   │   ├── SkateDbContext.cs
 │   │   │   └── UnitOfWork.cs
 │   │   └── Repositories/
+│   │       ├── RentalRepository.cs
 │   │       ├── SkateRepository.cs
 │   │       └── StorageRepository.cs
 │   ├── Properties/

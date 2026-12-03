@@ -21,4 +21,13 @@ public static class TestServiceFactory
             new StorageRepository(db),
             new UnitOfWork(db));
     }
+
+    public static RentalService CreateRentalService(
+        SkateDbContext context)
+    {
+        return new RentalService(
+            new SkateRepository(context),
+            new RentalRepository(context),
+            new UnitOfWork(context));
+    }
 }
