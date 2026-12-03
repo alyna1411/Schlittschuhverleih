@@ -327,7 +327,7 @@ describe('SkateList', () => {
     expect(wrapper.emitted('update-quantity')).toBeUndefined()
   })
 
-  // Mengenänderungen während eines laufenden Speichervorgangs verhindern
+  // Bestandsänderungen und Ausleihen während eines laufenden Speichervorgangs verhindern
   it('deaktiviert alle Bearbeitungsschaltflächen während der Speicherung', async () => {
     const wrapper = mount(SkateList, {
       props: {
@@ -338,7 +338,7 @@ describe('SkateList', () => {
 
     const buttons = wrapper.findAll('.table-actions button')
 
-    expect(buttons).toHaveLength(12)
+    expect(buttons).toHaveLength(16)
 
     for (const button of buttons) {
       expect(button.element.disabled).toBe(true)
@@ -348,10 +348,11 @@ describe('SkateList', () => {
 
     expect(wrapper.emitted('update-quantity')).toBeUndefined()
     expect(wrapper.emitted('choose-storage-for-skate')).toBeUndefined()
+    expect(wrapper.emitted('choose-skate-for-rental')).toBeUndefined()
   })
 
-  // Zulässige Bestandsänderungen nach Abschluss der Speicherung ermöglichen
-  it('gibt zulässige Mengenänderungsbuttons nach der Speicherung wieder frei', async () => {
+  // Zulässige Bestandsänderungen und Ausleihen nach Abschluss der Speicherung ermöglichen
+  it('gibt zulässige Aktionsbuttons nach der Speicherung wieder frei', async () => {
     const wrapper = mount(SkateList, {
       props: {
         skates: [
@@ -385,6 +386,20 @@ describe('SkateList', () => {
     expect(wrapper.get(
       'button[aria-label="Bestand #2 reduzieren"]'
     ).element.disabled).toBe(true)
+
+    // Lagerortwechsel nach Abschluss der Speicherung wieder ermöglichen
+    for (const id of [1, 2]) {
+      expect(wrapper.get(
+        `button[aria-label="Regalfach für Bestand #${id} bearbeiten"]`
+      ).element.disabled).toBe(false)
+    }
+
+    // Ausleihe bei vorhandener Verfügbarkeit wieder ermöglichen
+    for (const id of [1, 2]) {
+      expect(wrapper.get(
+        `button[aria-label="Schlittschuhe aus Bestand #${id} ausleihen"]`
+      ).element.disabled).toBe(false)
+    }
   })
 
   // Lagerortwechsel mit den vollständigen Bestandsdaten an die View melden
@@ -407,6 +422,232 @@ describe('SkateList', () => {
     ])
 
     expect(wrapper.emitted('update-quantity')).toBeUndefined()
+  })
+
+  // Für jeden Bestand eine eindeutig zugeordnete Ausleihschaltfläche anzeigen
+  it('zeigt für jeden Schlittschuhbestand einen Ausleihbutton an', () => {
+    const wrapper = mount(SkateList, {
+      props: { skates },
+    })
+
+    const buttons = wrapper.findAll(
+      'button[aria-label^="Schlittschuhe aus Bestand #"]'
+    )
+
+    expect(buttons).toHaveLength(skates.length)
+
+    // Ausleihbuttons eindeutig den jeweiligen Beständen zuordnen
+    for (const skate of skates) {
+      const button = wrapper.get(
+        `button[aria-label="Schlittschuhe aus Bestand #${skate.id} ausleihen"]`
+      )
+
+      expect(button.text()).toBe('Ausleihen')
+      expect(button.element.disabled).toBe(false)
+    }
+
+    // Die Darstellung allein darf keine Ausleihauswahl auslösen
+    expect(wrapper.emitted('choose-skate-for-rental')).toBeUndefined()
+  })
+
+  // Ausleihauswahl mit der korrekten Bestands-ID an die View melden
+  it.each([1, 2])('meldet die Ausleihauswahl für Bestand #%s', async (id) => {
+    const wrapper = mount(SkateList, {
+      props: { skates },
+    })
+
+    const button = wrapper.get(
+      `button[aria-label="Schlittschuhe aus Bestand #${id} ausleihen"]`
+    )
+
+    expect(button.element.disabled).toBe(false)
+
+    await button.trigger('click')
+
+    // Ausschließlich die ID des ausgewählten Bestands weitergeben
+    expect(wrapper.emitted('choose-skate-for-rental')).toEqual([
+      [id],
+    ])
+
+    // Andere Bestandsaktionen dürfen nicht ausgelöst werden
+    expect(wrapper.emitted('update-quantity')).toBeUndefined()
+    expect(wrapper.emitted('choose-storage-for-skate')).toBeUndefined()
+  })
+
+  // Ausleihe des letzten vorhandenen Schlittschuhpaars ermöglichen
+  it('ermöglicht die Ausleihe des letzten verfügbaren Paars', async () => {
+    const wrapper = mount(SkateList, {
+      props: {
+        skates: [{
+          ...skates[0],
+          totalQuantity: 1,
+          availableQuantity: 1,
+        }],
+      },
+    })
+
+    const decreaseButton = wrapper.get(
+      'button[aria-label="Bestand #1 reduzieren"]'
+    )
+
+    const rentalButton = wrapper.get(
+      'button[aria-label="Schlittschuhe aus Bestand #1 ausleihen"]'
+    )
+
+    // Mindestbestand darf nicht reduziert werden
+    expect(decreaseButton.element.disabled).toBe(true)
+
+    // Das letzte verfügbare Paar darf dennoch ausgeliehen werden
+    expect(rentalButton.element.disabled).toBe(false)
+
+    await rentalButton.trigger('click')
+
+    expect(wrapper.emitted('choose-skate-for-rental')).toEqual([
+      [1],
+    ])
+
+    expect(wrapper.emitted('update-quantity')).toBeUndefined()
+  })
+
+  // Weitere Ausleihen bei vollständig ausgeliehenem Bestand verhindern
+  it('deaktiviert den Ausleihbutton ohne verfügbare Schlittschuhpaare', async () => {
+    const wrapper = mount(SkateList, {
+      props: {
+        skates: [{
+          ...skates[0],
+          availableQuantity: 0,
+        }],
+      },
+    })
+
+    const rentalButton = wrapper.get(
+      'button[aria-label="Schlittschuhe aus Bestand #1 ausleihen"]'
+    )
+
+    expect(rentalButton.element.disabled).toBe(true)
+
+    expect(wrapper.get('.availability').text()).toBe('0')
+    expect(wrapper.get('.availability').classes()).toContain('empty')
+
+    await rentalButton.trigger('click')
+
+    expect(wrapper.emitted('choose-skate-for-rental')).toBeUndefined()
+
+    // Bestandserhöhung und Lagerortwechsel weiterhin ermöglichen
+    expect(wrapper.get(
+      'button[aria-label="Bestand #1 erhöhen"]'
+    ).element.disabled).toBe(false)
+
+    expect(wrapper.get(
+      'button[aria-label="Regalfach für Bestand #1 bearbeiten"]'
+    ).element.disabled).toBe(false)
+
+    // Bestandsreduzierung bei vollständig ausgeliehenem Bestand verhindern
+    expect(wrapper.get(
+      'button[aria-label="Bestand #1 reduzieren"]'
+    ).element.disabled).toBe(true)
+  })
+
+  // Ausleihbutton bei geänderten Bestandsdaten automatisch aktualisieren
+  it('aktualisiert den Ausleihbutton bei geänderter Verfügbarkeit', async () => {
+    const wrapper = mount(SkateList, {
+      props: {
+        skates: [{
+          ...skates[0],
+          availableQuantity: 1,
+        }],
+      },
+    })
+
+    const selector =
+      'button[aria-label="Schlittschuhe aus Bestand #1 ausleihen"]'
+
+    expect(wrapper.get(selector).element.disabled).toBe(false)
+
+    // Ausleihe des letzten verfügbaren Paars durch aktualisierte Daten abbilden
+    await wrapper.setProps({
+      skates: [{
+        ...skates[0],
+        availableQuantity: 0,
+      }],
+    })
+
+    expect(wrapper.get(selector).element.disabled).toBe(true)
+
+    expect(wrapper.get('.availability').text()).toBe('0')
+    expect(wrapper.get('.availability').classes()).toContain('empty')
+
+    // Bestandserhöhung durch aktualisierte Daten abbilden
+    await wrapper.setProps({
+      skates: [{
+        ...skates[0],
+        totalQuantity: 6,
+        availableQuantity: 1,
+      }],
+    })
+
+    expect(wrapper.get(selector).element.disabled).toBe(false)
+
+    expect(wrapper.get('.availability').text()).toBe('1')
+    expect(wrapper.get('.availability').classes()).not.toContain('empty')
+
+    await wrapper.get(selector).trigger('click')
+
+    expect(wrapper.emitted('choose-skate-for-rental')).toEqual([
+      [1],
+    ])
+  })
+
+  // Ausleihauswahl auch bei gefiltertem Schlittschuhbestand korrekt zuordnen
+  it('meldet nach einer Filterung die richtige Bestands-ID zur Ausleihe', async () => {
+    const wrapper = mount(SkateList, {
+      props: { skates },
+    })
+
+    await wrapper.get('.inventory-filter-header button').trigger('click')
+    await wrapper.get('#filter-type').setValue('Eishockey')
+
+    expect(getDisplayedIds(wrapper)).toEqual(['#2'])
+
+    const rentalButtons = wrapper.findAll(
+      'button[aria-label^="Schlittschuhe aus Bestand #"]'
+    )
+
+    expect(rentalButtons).toHaveLength(1)
+
+    await rentalButtons[0].trigger('click')
+
+    expect(wrapper.emitted('choose-skate-for-rental')).toEqual([
+      [2],
+    ])
+  })
+
+  // Ausleihauswahl unabhängig von der aktuellen Tabellenreihenfolge zuordnen
+  it('meldet nach einer Sortierung die richtige Bestands-ID zur Ausleihe', async () => {
+    const wrapper = mount(SkateList, {
+      props: { skates },
+    })
+
+    const sizeButton = wrapper.findAll('.sort-button')
+      .find(button => button.text().includes('Größe'))
+
+    // Bestand nach Schuhgröße absteigend sortieren
+    await sizeButton.trigger('click')
+
+    expect(getDisplayedIds(wrapper)).toEqual([
+      '#2', '#4', '#1', '#3',
+    ])
+
+    // Ausleihbutton der ersten dargestellten Tabellenzeile betätigen
+    const firstRow = wrapper.get('tbody tr')
+
+    await firstRow.get(
+      'button[aria-label^="Schlittschuhe aus Bestand #"]'
+    ).trigger('click')
+
+    expect(wrapper.emitted('choose-skate-for-rental')).toEqual([
+      [2],
+    ])
   })
 
   // Bildvorschau mit tatsächlicher Modellbeschreibung öffnen und schließen

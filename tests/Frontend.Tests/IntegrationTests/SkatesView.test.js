@@ -14,6 +14,10 @@ import {
   updateSkateQuantity,
   updateSkateStorage,
 } from '../../../frontend/src/services/skateApi.js'
+import {
+  getAllRentals,
+  createRental,
+} from '../../../frontend/src/services/rentalApi.js'
 
 // Gemountete Komponenten nach jedem Test entfernen
 enableAutoUnmount(afterEach)
@@ -28,6 +32,11 @@ vi.mock('../../../frontend/src/services/skateApi.js', () => ({
   createSkate: vi.fn(),
   updateSkateQuantity: vi.fn(),
   updateSkateStorage: vi.fn(),
+}))
+
+vi.mock('../../../frontend/src/services/rentalApi.js', () => ({
+  getAllRentals: vi.fn(),
+  createRental: vi.fn(),
 }))
 
 // Testdaten für vorhandene Schlittschuhbestände
@@ -84,14 +93,95 @@ const createdSkate = {
   storageLocation: 'A1.2',
 }
 
+// Erwartete API-Antwort nach erfolgreicher Schlittschuhausleihe
+const createdRental = {
+  id: 1,
+  skateId: 1,
+  type: 'Eiskunstlauf',
+  category: 'Damen',
+  color: 'Weiß',
+  size: 38,
+  rentedAt: '2026-12-03T14:30:00Z',
+  returnCode: 'ABCD-EFGH',
+}
+
+// Aktualisierter Schlittschuhbestand nach erfolgreicher Ausleihe
+const skatesAfterRental = [
+  {
+    ...skates[0],
+    availableQuantity: 3,
+  },
+]
+
 let system
 let scope
 let router
+
+// Ursprüngliche Dialogmethoden für die Wiederherstellung sichern
+const dialogPrototype = HTMLDialogElement.prototype
+
+const originalShowModal = Object.getOwnPropertyDescriptor(
+  dialogPrototype,
+  'showModal'
+)
+
+const originalClose = Object.getOwnPropertyDescriptor(
+  dialogPrototype,
+  'close'
+)
+
+// Native Dialogmethoden in der Testumgebung simulieren
+function mockDialogMethods() {
+  Object.defineProperty(dialogPrototype, 'showModal', {
+    configurable: true,
+    writable: true,
+    value: vi.fn(function () {
+      this.setAttribute('open', '')
+    }),
+  })
+
+  Object.defineProperty(dialogPrototype, 'close', {
+    configurable: true,
+    writable: true,
+    value: vi.fn(function () {
+      if (!this.open) return
+
+      this.removeAttribute('open')
+      this.dispatchEvent(new Event('close'))
+    }),
+  })
+}
+
+// Ursprüngliche Dialogmethoden nach jedem Test wiederherstellen
+function restoreDialogMethods() {
+  if (originalShowModal) {
+    Object.defineProperty(
+      dialogPrototype,
+      'showModal',
+      originalShowModal
+    )
+  } else {
+    delete dialogPrototype.showModal
+  }
+
+  if (originalClose) {
+    Object.defineProperty(
+      dialogPrototype,
+      'close',
+      originalClose
+    )
+  } else {
+    delete dialogPrototype.close
+  }
+}
 
 // Isolierten Anwendungszustand und Router vor jedem Test initialisieren
 beforeEach(async () => {
   getAllSkates.mockResolvedValue(skates)
   getAllStorageLocations.mockResolvedValue(locations)
+  getAllRentals.mockResolvedValue([])
+
+  mockDialogMethods()
 
   scope = effectScope()
   system = scope.run(() => createRentalSystem())
@@ -104,6 +194,13 @@ beforeEach(async () => {
         path: '/skates',
         name: 'bestand',
         component: SkatesView,
+      },
+      {
+        path: '/rentals',
+        name: 'ausleihe',
+        component: {
+          template: '<div>Ausleihe</div>',
+        },
       },
       {
         path: '/storage',
@@ -123,6 +220,9 @@ beforeEach(async () => {
 afterEach(() => {
   scope?.stop()
   scope = undefined
+
+  restoreDialogMethods()
+  vi.unstubAllGlobals()
   vi.resetAllMocks()
 })
 
@@ -150,6 +250,24 @@ async function fillSkateForm(wrapper) {
   await wrapper.vm.$nextTick()
 }
 
+// Ausleihdialog eines vorhandenen Schlittschuhbestands öffnen
+async function openRentalDialog(wrapper, id = 1) {
+  await wrapper.get(
+    `button[aria-label="Schlittschuhe aus Bestand #${id} ausleihen"]`
+  ).trigger('click')
+
+  await flushPromises()
+
+  return wrapper.get('.rental-dialog')
+}
+
+// API-Antworten für eine erfolgreiche Ausleihe vorbereiten
+function mockSuccessfulRental() {
+  createRental.mockResolvedValue(createdRental)
+  getAllSkates.mockResolvedValue(skatesAfterRental)
+  getAllRentals.mockResolvedValue([createdRental])
+}
+
 describe('SkatesView', () => {
   // Zusammenspiel von Datenabruf, Kennzahlen und Bestandsanzeige prüfen
   it('zeigt die geladenen Schlittschuhbestände und Kennzahlen an', async () => {
@@ -162,8 +280,13 @@ describe('SkatesView', () => {
 
     const stats = wrapper.findAll('.stat-card strong')
 
-    expect(stats[0].text()).toBe('4')
-    expect(stats[1].text()).toBe('4')
+    expect(stats).toHaveLength(3)
+
+    expect(stats.map(stat => stat.text())).toEqual([
+      '4',
+      '4',
+      '0',
+    ])
 
     expect(wrapper.findAll('tbody tr')).toHaveLength(1)
     expect(wrapper.get('tbody').text()).toContain('Eiskunstlauf')
@@ -335,10 +458,10 @@ describe('SkatesView', () => {
     expect(wrapper.get('form button[type="button"]').element.disabled)
       .toBe(true)
 
-    // Bestandsänderungen während der Bestandserfassung verhindern
+    // Bestandsänderungen und Ausleihen während der Bestandserfassung verhindern
     const actionButtons = wrapper.findAll('.table-actions button')
 
-    expect(actionButtons).toHaveLength(3)
+    expect(actionButtons).toHaveLength(4)
 
     for (const button of actionButtons) {
       expect(button.element.disabled).toBe(true)
@@ -348,6 +471,8 @@ describe('SkatesView', () => {
 
     expect(updateSkateQuantity).not.toHaveBeenCalled()
     expect(updateSkateStorage).not.toHaveBeenCalled()
+    expect(createRental).not.toHaveBeenCalled()
+    expect(wrapper.get('.rental-dialog').element.open).toBe(false)
     expect(system.selectingStorageLocation.value).toBe(false)
     expect(router.currentRoute.value.path).toBe('/skates')
 
@@ -383,7 +508,7 @@ describe('SkatesView', () => {
     // Bestandsänderungen nach Abschluss der Erfassung wieder ermöglichen
     const updatedActionButtons = wrapper.findAll('.table-actions button')
 
-    expect(updatedActionButtons).toHaveLength(6)
+    expect(updatedActionButtons).toHaveLength(8)
 
     for (const button of updatedActionButtons) {
       expect(button.element.disabled).toBe(false)
@@ -433,5 +558,536 @@ describe('SkatesView', () => {
     expect(updateSkateStorage).not.toHaveBeenCalled()
     expect(createSkate).not.toHaveBeenCalled()
     expect(updateSkateQuantity).not.toHaveBeenCalled()
+  })
+
+  // Ausleihdialog mit den Daten des ausgewählten Bestands öffnen
+  it('öffnet den Ausleihdialog für den ausgewählten Schlittschuhbestand', async () => {
+    const wrapper = mountSkatesView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    const dialog = await openRentalDialog(wrapper)
+
+    expect(dialog.element.open).toBe(true)
+    expect(system.selectedSkateId.value).toBe(1)
+
+    expect(dialog.get('h2').text())
+      .toBe('Schlittschuhe ausleihen')
+
+    expect(dialog.get('.rental-skate-details').text())
+      .toContain('Bestand #1')
+
+    expect(dialog.get('.rental-skate-details').text())
+      .toContain('Eiskunstlauf · Damen · Weiß')
+
+    expect(dialog.get('.rental-skate-details').text())
+      .toContain('Größe 38 · Regalfach A1.1')
+
+    expect(dialog.get('.rental-form-details strong').text())
+      .toBe('4')
+
+    expect(dialog.get('button[type="submit"]').element.disabled)
+      .toBe(false)
+
+    // Öffnen des Dialogs darf noch keine Speicherung auslösen
+    expect(createRental).not.toHaveBeenCalled()
+    expect(system.lastRentalCode.value).toBe('')
+    expect(router.currentRoute.value.path).toBe('/skates')
+  })
+
+  // Ausleihdialog ohne Veränderung der Anwendungsdaten schließen
+  it('bricht eine Ausleihe ohne Bestandsänderung ab', async () => {
+    const wrapper = mountSkatesView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    const dialog = await openRentalDialog(wrapper)
+
+    await dialog.get('.rental-form button[type="button"]')
+      .trigger('click')
+
+    await flushPromises()
+
+    expect(dialog.element.open).toBe(false)
+    expect(system.selectedSkateId.value).toBeNull()
+
+    expect(createRental).not.toHaveBeenCalled()
+    expect(system.skates.value).toEqual(skates)
+    expect(system.rentals.value).toEqual([])
+    expect(system.storageLocations.value).toEqual(locations)
+
+    expect(system.totalPairs.value).toBe(4)
+    expect(system.availablePairs.value).toBe(4)
+    expect(system.rentedPairs.value).toBe(0)
+  })
+
+  // Zusammenspiel von Ausleihformular, API und aktualisiertem Anwendungszustand prüfen
+  it('führt eine Ausleihe erfolgreich durch und aktualisiert die Bestandsanzeige', async () => {
+    const wrapper = mountSkatesView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    // Initiale API-Aufrufe von den nachfolgenden Datenabrufen unterscheiden
+    getAllSkates.mockClear()
+    getAllRentals.mockClear()
+    getAllStorageLocations.mockClear()
+
+    mockSuccessfulRental()
+
+    const dialog = await openRentalDialog(wrapper)
+
+    await dialog.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(createRental).toHaveBeenCalledOnce()
+    expect(createRental).toHaveBeenCalledWith({
+      skateId: 1,
+    })
+
+    expect(getAllSkates).toHaveBeenCalledOnce()
+    expect(getAllRentals).toHaveBeenCalledOnce()
+    expect(getAllStorageLocations).not.toHaveBeenCalled()
+
+    // Erfolgsanzeige und Rückgabecode innerhalb des Dialogs darstellen
+    expect(dialog.element.open).toBe(true)
+    expect(dialog.get('h2').text()).toBe('Ausleihe erfolgreich')
+    expect(dialog.find('form').exists()).toBe(false)
+
+    expect(dialog.get('.return-code').text())
+      .toBe('ABCD-EFGH')
+
+    expect(system.lastRentalCode.value).toBe('ABCD-EFGH')
+    expect(system.rentals.value).toEqual([createdRental])
+
+    // Aktualisierte Bestandskennzahlen überprüfen
+    const stats = wrapper.findAll('.stat-card strong')
+
+    expect(stats.map(stat => stat.text())).toEqual([
+      '4',
+      '3',
+      '1',
+    ])
+
+    expect(wrapper.get('.availability').text()).toBe('3')
+
+    // Reservierte Lagerkapazität unverändert erhalten
+    expect(system.storageLocations.value).toEqual(locations)
+    expect(system.error.value).toBe('')
+  })
+
+  // Ausleihe des letzten verfügbaren Paars durchführen und weitere Ausleihen verhindern
+  it('zeigt den Rückgabecode auch nach Ausleihe des letzten verfügbaren Paars', async () => {
+    const wrapper = mountSkatesView()
+
+    getAllSkates.mockResolvedValue([{
+      ...skates[0],
+      totalQuantity: 1,
+      availableQuantity: 1,
+    }])
+
+    getAllStorageLocations.mockResolvedValue(
+      locations.map(location =>
+        location.code === 'A1.1'
+          ? { ...location, occupiedPairs: 1, freeCapacity: 9 }
+          : location
+      )
+    )
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    createRental.mockResolvedValue(createdRental)
+
+    getAllSkates.mockResolvedValue([{
+      ...skates[0],
+      totalQuantity: 1,
+      availableQuantity: 0,
+    }])
+
+    getAllRentals.mockResolvedValue([createdRental])
+
+    const dialog = await openRentalDialog(wrapper)
+
+    await dialog.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(dialog.element.open).toBe(true)
+    expect(dialog.find('.rental-success').exists()).toBe(true)
+    expect(dialog.get('.return-code').text()).toBe('ABCD-EFGH')
+
+    expect(wrapper.get('.availability').text()).toBe('0')
+    expect(wrapper.get('.availability').classes()).toContain('empty')
+
+    expect(wrapper.get(
+      'button[aria-label="Schlittschuhe aus Bestand #1 ausleihen"]'
+    ).element.disabled).toBe(true)
+
+    expect(system.totalPairs.value).toBe(1)
+    expect(system.availablePairs.value).toBe(0)
+    expect(system.rentedPairs.value).toBe(1)
+
+    expect(system.storageLocations.value[0].occupiedPairs).toBe(1)
+    expect(system.storageLocations.value[0].freeCapacity).toBe(9)
+  })
+
+  // Erfolgsdialog schließen und Bestandsauswahl zurücksetzen
+  it('schließt den Erfolgsdialog ohne erneute Ausleihe', async () => {
+    const wrapper = mountSkatesView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    mockSuccessfulRental()
+
+    const dialog = await openRentalDialog(wrapper)
+
+    await dialog.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(dialog.element.open).toBe(true)
+
+    await dialog.get('.rental-success .btn-primary')
+      .trigger('click')
+
+    await flushPromises()
+
+    expect(dialog.element.open).toBe(false)
+    expect(system.selectedSkateId.value).toBeNull()
+
+    expect(createRental).toHaveBeenCalledOnce()
+
+    expect(system.rentals.value).toEqual([createdRental])
+    expect(system.availablePairs.value).toBe(3)
+    expect(system.rentedPairs.value).toBe(1)
+
+    // Weitere zulässige Ausleihen nach Schließen des Dialogs ermöglichen
+    expect(wrapper.get(
+      'button[aria-label="Schlittschuhe aus Bestand #1 ausleihen"]'
+    ).element.disabled).toBe(false)
+  })
+
+  // Beim Öffnen eines neuen Ausleihdialogs vorherigen Rückgabecode zurücksetzen
+  it('zeigt bei einer weiteren Ausleihe keinen veralteten Rückgabecode an', async () => {
+    const wrapper = mountSkatesView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    mockSuccessfulRental()
+
+    const dialog = await openRentalDialog(wrapper)
+
+    await dialog.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(system.lastRentalCode.value).toBe('ABCD-EFGH')
+
+    await dialog.get('.rental-success .btn-primary')
+      .trigger('click')
+
+    await flushPromises()
+
+    // Weitere Ausleihe desselben Bestands vorbereiten
+    await openRentalDialog(wrapper)
+
+    expect(dialog.element.open).toBe(true)
+    expect(dialog.get('h2').text()).toBe('Schlittschuhe ausleihen')
+
+    expect(dialog.find('.rental-form').exists()).toBe(true)
+    expect(dialog.find('.rental-success').exists()).toBe(false)
+    expect(dialog.find('.return-code').exists()).toBe(false)
+
+    expect(system.lastRentalCode.value).toBe('')
+    expect(system.lastRentalSkateId.value).toBeNull()
+
+    expect(dialog.get('.rental-form-details strong').text())
+      .toBe('3')
+
+    // Die zweite Ausleihe wurde noch nicht bestätigt
+    expect(createRental).toHaveBeenCalledOnce()
+    expect(system.rentals.value).toHaveLength(1)
+  })
+
+  // Abgelehnte Ausleihe innerhalb des geöffneten Dialogs behandeln
+  it('zeigt bei einer fehlgeschlagenen Ausleihe eine Fehlermeldung im Dialog', async () => {
+    const wrapper = mountSkatesView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    getAllSkates.mockClear()
+    getAllRentals.mockClear()
+    getAllStorageLocations.mockClear()
+
+    createRental.mockRejectedValue(
+      new Error('Schlittschuhe aktuell nicht verfügbar.')
+    )
+
+    const dialog = await openRentalDialog(wrapper)
+
+    await dialog.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(createRental).toHaveBeenCalledOnce()
+
+    // Dialog zur weiteren Bedienung geöffnet lassen
+    expect(dialog.element.open).toBe(true)
+    expect(dialog.find('.rental-form').exists()).toBe(true)
+
+    expect(dialog.get('.rental-dialog-error').text())
+      .toBe('Schlittschuhe aktuell nicht verfügbar.')
+
+    expect(dialog.get('.rental-dialog-error').attributes('role'))
+      .toBe('alert')
+
+    expect(dialog.find('.return-code').exists()).toBe(false)
+    expect(system.lastRentalCode.value).toBe('')
+    expect(system.success.value).toBe('')
+
+    // Keine erneuten Datenabrufe nach abgelehnter Ausleihe
+    expect(getAllSkates).not.toHaveBeenCalled()
+    expect(getAllRentals).not.toHaveBeenCalled()
+    expect(getAllStorageLocations).not.toHaveBeenCalled()
+
+    expect(system.skates.value).toEqual(skates)
+    expect(system.rentals.value).toEqual([])
+
+    // Formular nach fehlgeschlagener Anfrage wieder freigeben
+    expect(dialog.get('button[type="submit"]').element.disabled)
+      .toBe(false)
+
+    expect(dialog.get('.rental-form button[type="button"]').element.disabled)
+      .toBe(false)
+  })
+
+  // Rückgabecode auch bei fehlgeschlagener Datenaktualisierung darstellen
+  it.each([
+    ['Bestandsdaten', 'Schlittschuhbestände konnten nicht geladen werden.'],
+    ['Ausleihdaten', 'Ausleihen konnten nicht geladen werden.'],
+  ])('zeigt den Rückgabecode trotz fehlgeschlagener Aktualisierung der %s', async (
+    failedData,
+    message,
+  ) => {
+    const wrapper = mountSkatesView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    mockSuccessfulRental()
+
+    // Fehler nach erfolgreicher Speicherung simulieren
+    if (failedData === 'Bestandsdaten') {
+      getAllSkates.mockRejectedValue(new Error(message))
+    } else {
+      getAllRentals.mockRejectedValue(new Error(message))
+    }
+
+    const dialog = await openRentalDialog(wrapper)
+
+    await dialog.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(createRental).toHaveBeenCalledOnce()
+
+    // Erfolgreiche Ausleihe trotz Ladefehler bestätigen
+    expect(dialog.element.open).toBe(true)
+    expect(dialog.get('h2').text()).toBe('Ausleihe erfolgreich')
+
+    expect(dialog.get('.return-code').text())
+      .toBe('ABCD-EFGH')
+
+    expect(dialog.find('.rental-success').exists()).toBe(true)
+    expect(dialog.find('button[type="submit"]').exists()).toBe(false)
+
+    expect(dialog.get('.rental-dialog-error').text()).toBe(
+      `Speichern erfolgreich, aber die Anzeige konnte nicht aktualisiert werden: ${message}`
+    )
+
+    // Rückgabecode weiterhin zum Kopieren bereitstellen
+    expect(dialog.get('.rental-success .btn-secondary').element.disabled)
+      .toBe(false)
+
+    expect(system.lastRentalCode.value).toBe('ABCD-EFGH')
+    expect(system.storageLocations.value).toEqual(locations)
+  })
+
+  // Mehrfaches Ausleihen und Schließen während einer laufenden Anfrage verhindern
+  it('verhindert weitere Ausleihaktionen während des Speichervorgangs', async () => {
+    const wrapper = mountSkatesView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    let resolveRental
+
+    // Noch nicht abgeschlossene Ausleihanfrage simulieren
+    createRental.mockImplementation(
+      () => new Promise(resolve => {
+        resolveRental = resolve
+      })
+    )
+
+    const dialog = await openRentalDialog(wrapper)
+
+    await dialog.get('form').trigger('submit')
+
+    expect(createRental).toHaveBeenCalledOnce()
+
+    expect(dialog.get('button[type="submit"]').element.disabled)
+      .toBe(true)
+
+    expect(dialog.get('button[type="submit"]').text())
+      .toBe('Wird ausgeliehen …')
+
+    expect(dialog.get('.rental-form button[type="button"]').element.disabled)
+      .toBe(true)
+
+    // Erneute Bestätigung während der laufenden Anfrage simulieren
+    await dialog.get('form').trigger('submit')
+
+    expect(createRental).toHaveBeenCalledOnce()
+
+    // Abbruch über die Escape-Taste während der Speicherung verhindern
+    const cancelEvent = new Event('cancel', {
+      cancelable: true,
+    })
+
+    dialog.element.dispatchEvent(cancelEvent)
+
+    expect(cancelEvent.defaultPrevented).toBe(true)
+    expect(dialog.element.open).toBe(true)
+
+    // Weitere Bestandsaktionen während der Ausleihe verhindern
+    for (const button of wrapper.findAll('.table-actions button')) {
+      expect(button.element.disabled).toBe(true)
+    }
+
+    expect(createSkate).not.toHaveBeenCalled()
+    expect(updateSkateQuantity).not.toHaveBeenCalled()
+    expect(updateSkateStorage).not.toHaveBeenCalled()
+
+    // API-Anfrage erfolgreich abschließen
+    getAllSkates.mockResolvedValue(skatesAfterRental)
+    getAllRentals.mockResolvedValue([createdRental])
+
+    resolveRental(createdRental)
+
+    await flushPromises()
+
+    expect(createRental).toHaveBeenCalledOnce()
+
+    expect(dialog.find('.rental-success').exists()).toBe(true)
+    expect(dialog.get('.return-code').text()).toBe('ABCD-EFGH')
+
+    expect(system.availablePairs.value).toBe(3)
+    expect(system.rentedPairs.value).toBe(1)
+
+    // Schließen des Dialogs nach abgeschlossener Ausleihe wieder ermöglichen
+    expect(dialog.get('.rental-success .btn-primary').element.disabled)
+      .toBe(false)
+  })
+
+  // Kopieraktion aus dem Erfolgsdialog an die Zwischenablage weiterleiten
+  it('kopiert den Rückgabecode über den Erfolgsdialog', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+
+    vi.stubGlobal('navigator', {
+      clipboard: {
+        writeText,
+      },
+    })
+
+    const wrapper = mountSkatesView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    mockSuccessfulRental()
+
+    const dialog = await openRentalDialog(wrapper)
+
+    await dialog.get('form').trigger('submit')
+    await flushPromises()
+
+    await dialog.get('.rental-success .btn-secondary')
+      .trigger('click')
+
+    await flushPromises()
+
+    expect(writeText).toHaveBeenCalledOnce()
+    expect(writeText).toHaveBeenCalledWith('ABCD-EFGH')
+
+    expect(system.success.value).toBe('Rückgabecode kopiert!')
+    expect(system.error.value).toBe('')
+
+    // Erfolgsdialog und Rückgabecode nach dem Kopieren erhalten
+    expect(dialog.element.open).toBe(true)
+    expect(dialog.get('.return-code').text()).toBe('ABCD-EFGH')
+
+    expect(createRental).toHaveBeenCalledOnce()
+  })
+
+  // Begonnene Bestandserfassung während einer Ausleihe unverändert erhalten
+  it('behält die Daten des Erfassungsformulars während einer Ausleihe bei', async () => {
+    const wrapper = mountSkatesView()
+
+    await system.loadAll()
+    await fillSkateForm(wrapper)
+
+    mockSuccessfulRental()
+
+    const dialog = await openRentalDialog(wrapper)
+
+    await dialog.get('form').trigger('submit')
+    await flushPromises()
+
+    await dialog.get('.rental-success .btn-primary')
+      .trigger('click')
+
+    await flushPromises()
+
+    // Begonnene Bestandserfassung vollständig erhalten
+    expect(wrapper.get('#type').element.value).toBe('Eishockey')
+    expect(wrapper.get('#category').element.value).toBe('Herren')
+    expect(wrapper.get('#color').element.value).toBe('Rot')
+    expect(wrapper.get('#size').element.value).toBe('42')
+    expect(wrapper.get('#quantity').element.value).toBe('3')
+    expect(wrapper.get('#storage-location').element.value).toBe('A1.2')
+
+    expect(system.selectedStorageLocation.value).toBe('A1.2')
+    expect(system.selectingStorageLocation.value).toBe(false)
+
+    // Ausschließlich die Ausleihe speichern
+    expect(createRental).toHaveBeenCalledOnce()
+    expect(createSkate).not.toHaveBeenCalled()
+
+    expect(system.availablePairs.value).toBe(3)
+    expect(system.rentedPairs.value).toBe(1)
+  })
+
+  // Über die Kennzahl ausgeliehener Paare zur Ausleihübersicht navigieren
+  it('öffnet über die Kennzahl Ausgeliehen die Ausleihübersicht', async () => {
+    const wrapper = mountSkatesView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    const rentalStat = wrapper.findAll('.stat-card')
+      .find(card => card.get('span').text() === 'Ausgeliehen')
+
+    expect(rentalStat).toBeDefined()
+    expect(rentalStat.element.disabled).toBe(false)
+
+    await rentalStat.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe('/rentals')
+    expect(router.currentRoute.value.name).toBe('ausleihe')
+
+    // Navigation darf keine Ausleihe auslösen
+    expect(createRental).not.toHaveBeenCalled()
   })
 })

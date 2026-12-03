@@ -33,6 +33,18 @@ const emit = defineEmits(['select-section'])
         Schlittschuhbestand
       </button>
 
+      <!-- Navigation zur Ausleihübersicht -->
+      <button
+        type="button"
+        class="nav-link"
+        :class="{ active: activeSection === 'ausleihe' }"
+        :aria-current="activeSection === 'ausleihe' ? 'page' : undefined"
+        @click="emit('select-section', 'ausleihe')"
+      >
+        <span aria-hidden="true">🔄</span>
+        Ausleihe
+      </button>
+
       <!-- Navigation zur Regalübersicht -->
       <button
         type="button"

@@ -33,13 +33,17 @@ const storageLocations = ['A', 'B', 'C'].flatMap(shelf =>
   ...location,
 }))
 
-test('Navbar wechselt zwischen den Ansichten und bleibt beim Scrollen sichtbar', async ({ page }) => {
+test('Navbar wechselt zwischen den drei Ansichten und bleibt beim Scrollen sichtbar', async ({ page }) => {
   // Testdaten ohne Backend bereitstellen
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname
 
     if (path === '/api/skates') {
       return route.fulfill({ json: skates })
+    }
+
+    if (path === '/api/rentals') {
+      return route.fulfill({ json: [] })
     }
 
     if (path === '/api/storage') {
@@ -58,6 +62,11 @@ test('Navbar wechselt zwischen den Ansichten und bleibt beim Scrollen sichtbar',
     name: /Schlittschuhbestand/,
   })
 
+  const ausleiheButton = navbar.getByRole('button', {
+    name: 'Ausleihe',
+    exact: true,
+  })
+
   const regaleButton = navbar.getByRole('button', {
     name: /Regalübersicht/,
   })
@@ -68,10 +77,12 @@ test('Navbar wechselt zwischen den Ansichten und bleibt beim Scrollen sichtbar',
   // Startseite: Schlittschuhbestand
   await expect(navbar).toBeVisible()
   await expect(bestandButton).toBeVisible()
+  await expect(ausleiheButton).toBeVisible()
   await expect(regaleButton).toBeVisible()
 
   await expect(bestandButton).toHaveClass(/active/)
   await expect(bestandButton).toHaveAttribute('aria-current', 'page')
+  await expect(ausleiheButton).not.toHaveClass(/active/)
   await expect(regaleButton).not.toHaveClass(/active/)
 
   await expect(page.locator('#bestand')).toBeVisible()
@@ -83,9 +94,33 @@ test('Navbar wechselt zwischen den Ansichten und bleibt beim Scrollen sichtbar',
   ).toBeVisible()
 
   await expect(page.locator('#bestand tbody tr')).toHaveCount(1)
-  await expect(page.locator('#bestand tbody'))
-    .toContainText('Eiskunstlauf')
+  await expect(page.locator('#bestand tbody')).toContainText('Eiskunstlauf')
+  await expect(page.locator('#regale')).toHaveCount(0)
+  await expect(page.locator('#ausleihen')).toHaveCount(0)
 
+  // Begonnene Bestandserfassung für den Ansichtswechsel vorbereiten
+  await page.locator('#size').fill('40')
+  await page.locator('#quantity').fill('3')
+
+  // Ausleihübersicht auswählen
+  await ausleiheButton.click()
+
+  await expect(page).toHaveURL(/\/rentals$/)
+  await expect(ausleiheButton).toHaveClass(/active/)
+  await expect(ausleiheButton).toHaveAttribute('aria-current', 'page')
+  await expect(bestandButton).not.toHaveClass(/active/)
+  await expect(regaleButton).not.toHaveClass(/active/)
+
+  // Ausleihsuche und aktive Ausleihen anzeigen
+  await expect(page.locator('#ausleihen')).toBeVisible()
+  await expect(page.locator('#rental-search')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ausleihe suchen' })).toBeVisible()
+
+  await expect(page.locator('#ausleihen')).toContainText(
+    'Aktuell sind keine Schlittschuhe ausgeliehen.'
+  )
+
+  await expect(page.locator('#bestand')).toHaveCount(0)
   await expect(page.locator('#regale')).toHaveCount(0)
 
   // Regalübersicht auswählen
@@ -95,8 +130,9 @@ test('Navbar wechselt zwischen den Ansichten und bleibt beim Scrollen sichtbar',
   await expect(regaleButton).toHaveClass(/active/)
   await expect(regaleButton).toHaveAttribute('aria-current', 'page')
   await expect(bestandButton).not.toHaveClass(/active/)
-
+  await expect(ausleiheButton).not.toHaveClass(/active/)
   await expect(page.locator('#bestand')).toHaveCount(0)
+  await expect(page.locator('#ausleihen')).toHaveCount(0)
 
   // Kapazitätsübersicht und Regalfächer anzeigen
   await expect(
@@ -167,8 +203,15 @@ test('Navbar wechselt zwischen den Ansichten und bleibt beim Scrollen sichtbar',
   await expect(bestandButton).toHaveClass(/active/)
   await expect(bestandButton).toHaveAttribute('aria-current', 'page')
   await expect(regaleButton).not.toHaveClass(/active/)
+  await expect(ausleiheButton).not.toHaveClass(/active/)
 
   await expect(page.locator('#bestand')).toBeVisible()
   await expect(page.locator('#bestand tbody tr')).toHaveCount(1)
   await expect(page.locator('#regale')).toHaveCount(0)
+  await expect(page.locator('#ausleihen')).toHaveCount(0)
+
+  // Begonnene Bestandserfassung nach Ansichtswechseln erhalten
+  await expect(page.locator('#size')).toHaveValue('40')
+  await expect(page.locator('#quantity')).toHaveValue('3')
+  await expect(page.locator('.toast-error')).toHaveCount(0)
 })

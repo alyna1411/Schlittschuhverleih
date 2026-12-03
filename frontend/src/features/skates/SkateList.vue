@@ -17,10 +17,11 @@ const props = defineProps({
   },
 })
 
-// Ereignisse für Bestandsänderungen und Lagerortwechsel weitergeben
+// Ereignisse für Bestandsänderungen, Lagerortwechsel und Ausleihvorgänge weitergeben
 const emit = defineEmits([
   'update-quantity',
   'choose-storage-for-skate',
+  'choose-skate-for-rental',
 ])
 
 // Filterbereich
@@ -354,7 +355,7 @@ function closeSkatePreview() {
             </div>
           </td>
           
-          <!-- Aktionen zur Bestandsänderung -->
+          <!-- Aktionen zur Bestandsänderung und Ausleihe -->
           <td>
             <div class="table-actions">
               <!-- Bestand erhöhen -->
@@ -383,6 +384,18 @@ function closeSkatePreview() {
                 @click="emit('update-quantity', skate.id, -1)"
               >
                 −
+              </button>
+
+              <!-- Ausleihformular für den ausgewählten Bestand öffnen -->
+              <button
+                type="button"
+                class="btn btn-primary btn-small"
+                title="Schlittschuhe ausleihen"
+                :aria-label="`Schlittschuhe aus Bestand #${skate.id} ausleihen`"
+                :disabled="isUpdating || skate.availableQuantity <= 0"
+                @click="emit('choose-skate-for-rental', skate.id)"
+              >
+                Ausleihen
               </button>
             </div>
           </td>

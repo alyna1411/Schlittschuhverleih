@@ -13,6 +13,7 @@ const system = useRentalSystem()
 // Aktiven Navigationsbereich anhand der Route ermitteln
 const activeSection = computed(() => {
   if (route.name === 'bestand') return 'bestand'
+  if (route.name === 'ausleihe') return 'ausleihe'
   if (route.name === 'regale') return 'regale'
   return ''
 })
@@ -39,6 +40,7 @@ watch(() => route.name, (currentRoute, previousRoute) => {
 async function selectSection(section) {
   const paths = {
     bestand: '/skates',
+    ausleihe: '/rentals',
     regale: '/storage',
   }
 
@@ -50,6 +52,7 @@ async function selectSection(section) {
   await router.push(paths[section])
   window.scrollTo({ top: 0, behavior: 'instant' })
 }
+
 </script>
 
 <template>

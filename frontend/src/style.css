@@ -197,10 +197,10 @@ h1, h2, p {
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
 }
 
-/* Zwei Kennzahlen nebeneinander */
+/* Drei Kennzahlen nebeneinander */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   margin-bottom: 22px;
 }
@@ -259,6 +259,18 @@ h1, h2, p {
   color: #1260ad;
 }
 
+/* Kennzahl: Ausgeliehene Schlittschuhpaare */
+.stat-card:nth-child(3) {
+  background: #fff0f0;
+  border-color: #f5c2c7;
+}
+
+.stat-card:nth-child(3)::before {
+  content: "⇄";
+  background: #ffe0e0;
+  color: #b42318;
+}
+
 /* Beschriftung und Wert einer Kennzahl */
 .stat-card span {
   font-size: 14px;
@@ -313,6 +325,34 @@ h1, h2, p {
    ERGÄNZUNGEN: SEITENÜBERSICHTEN
 ========================================= */
 
+/* Ergänzende Hinweise innerhalb von Inhaltskarten */
+.panel-description {
+  margin: 8px 0 14px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Abschließende Beschreibung ohne zusätzlichen unteren Abstand */
+.panel-body > .panel-description:last-child {
+  margin-bottom: 0;
+}
+
+/* Beschriftung des Suchfelds für aktive Ausleihen */
+.search-label {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Anzahl der angezeigten Ausleihen */
+.search-result-count {
+  margin: 14px 0;
+  color: #475569;
+  font-size: 13px;
+}
+
 /* Abstand zur fixierten Navbar beim Scrollen zur Bestandstabelle */
 #bestand {
   scroll-margin-top: 130px;
@@ -359,7 +399,8 @@ h1, h2, p {
 
 /* Einheitliches Erscheinungsbild der Eingabefelder */
 .form-group input,
-.form-group select {
+.form-group select,
+.rental-search-input {
   min-width: 0;
   width: 100%;
 
@@ -631,6 +672,14 @@ select:focus {
   color: #b91c1c;
 }
 
+/* Rückgabecodes durch eine Schrift mit fester Zeichenbreite hervorheben */
+.return-code {
+  font-family: Consolas, monospace;
+  font-weight: 700;
+  color: #185b9d;
+  white-space: nowrap;
+}
+
 /* Hinweis bei leerem Bestand oder fehlenden Filterergebnissen */
 .empty-message {
   margin: 0;
@@ -842,6 +891,153 @@ select:focus {
 }
 
 /* =========================================
+   13. AUSLEIHE UND RÜCKGABECODE
+========================================= */
+
+/* Nativer modaler Dialog zur Bestätigung einer Ausleihe */
+.rental-dialog {
+  width: 430px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 28px;
+
+  background: white;
+  color: #172b46;
+  border: none;
+  border-radius: 12px;
+
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.25);
+}
+
+/* Abgedunkelter Hintergrund des Ausleihdialogs */
+.rental-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+/* Überschrift des Ausleihdialogs */
+.rental-dialog h2 {
+  margin: 0 0 18px;
+  font-size: 22px;
+  color: #172b46;
+  text-align: center;
+}
+
+/* Gemeinsamer Aufbau von Ausleihformular und Erfolgsanzeige */
+.rental-form-container,
+.rental-form,
+.rental-success {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Informationen zum ausgewählten Schlittschuhbestand */
+.rental-skate-details {
+  padding: 14px;
+
+  background: #f5f8fc;
+  border: 1px solid #d9dee7;
+  border-radius: 8px;
+
+  line-height: 1.5;
+  text-align: center;
+}
+
+.rental-skate-details strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 16px;
+}
+
+.rental-skate-details p {
+  margin: 4px 0 0;
+  color: #475569;
+  font-size: 14px;
+}
+
+/* Verfügbarkeit und Ausleihmenge gegenüberstellen */
+.rental-form-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+
+  padding: 14px 0;
+  border-bottom: 1px solid #e2e8f0;
+
+  font-size: 14px;
+}
+
+.rental-form-details span {
+  color: #475569;
+}
+
+.rental-form-details strong {
+  text-align: right;
+}
+
+/* Einheitliche Abstände zwischen den Aktionsbuttons */
+.rental-form .btn-full,
+.rental-success .btn-full {
+  margin-top: 0;
+}
+
+/* Bestätigung einer erfolgreich durchgeführten Ausleihe */
+.rental-success > p {
+  margin: 0;
+  color: #166534;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* Rückgabecode dauerhaft und gut lesbar darstellen */
+.rental-code-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+
+  padding: 18px;
+
+  background: #eaf4ff;
+  border: 1px solid #b8d6fa;
+  border-radius: 8px;
+}
+
+.rental-code-display > span {
+  color: #475569;
+  font-size: 13px;
+}
+
+.rental-code-display .return-code {
+  font-size: 27px;
+  letter-spacing: 2px;
+  user-select: all;
+}
+
+/* Fehlermeldungen innerhalb des modalen Dialogs darstellen */
+.rental-dialog-error {
+  margin: 14px 0 0;
+  padding: 12px;
+
+  background: #fce8e8;
+  border: 1px solid #f5c2c7;
+  border-radius: 6px;
+
+  color: #b91c1c;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* =========================================
+   14. 
+========================================= */
+
+/* =========================================
    15. REGALÜBERSICHT
 ========================================= */
 
@@ -887,6 +1083,14 @@ select:focus {
 .storage-summary span,
 .storage-free {
   color: #64748b;
+  font-size: 13px;
+}
+
+/* Ausgeliehene Paare innerhalb der reservierten Regalkapazität hervorheben */
+.storage-rented {
+  display: block;
+  margin-top: 7px;
+  color: #2563eb;
   font-size: 13px;
 }
 
@@ -1184,6 +1388,25 @@ select:focus {
   .brand-text {
     font-size: 14px;
     letter-spacing: 0.8px;
+  }
+
+  /* Ausleihdialog auf kleinen Smartphones kompakter darstellen */
+  .rental-dialog {
+    padding: 18px;
+  }
+
+  .rental-dialog h2 {
+    font-size: 20px;
+  }
+
+  /* Rückgabecode an die verfügbare Bildschirmbreite anpassen */
+  .rental-code-display {
+    padding: 12px;
+  }
+
+  .rental-code-display .return-code {
+    font-size: 22px;
+    letter-spacing: 1px;
   }
 
   /* Regalübersicht einspaltig darstellen */

@@ -12,6 +12,7 @@ import {
   getAllSkates,
   updateSkateStorage,
 } from '../../../frontend/src/services/skateApi.js'
+import { getAllRentals } from '../../../frontend/src/services/rentalApi.js'
 
 // Gemountete Komponenten nach jedem Test entfernen
 enableAutoUnmount(afterEach)
@@ -26,6 +27,11 @@ vi.mock('../../../frontend/src/services/skateApi.js', () => ({
   createSkate: vi.fn(),
   updateSkateQuantity: vi.fn(),
   updateSkateStorage: vi.fn(),
+}))
+
+vi.mock('../../../frontend/src/services/rentalApi.js', () => ({
+  getAllRentals: vi.fn(),
+  createRental: vi.fn(),
 }))
 
 // Testdaten für unterschiedliche Regale und Belegungszustände
@@ -74,6 +80,7 @@ let router
 beforeEach(async () => {
   getAllStorageLocations.mockResolvedValue(locations)
   getAllSkates.mockResolvedValue([])
+  getAllRentals.mockResolvedValue([])
 
   scope = effectScope()
   system = scope.run(() => createRentalSystem())
@@ -272,6 +279,7 @@ describe('StorageView', () => {
     expect(system.storageLocations.value).toEqual(movedLocations)
     expect(system.totalPairs.value).toBe(5)
     expect(system.availablePairs.value).toBe(3)
+    expect(system.rentedPairs.value).toBe(2)
 
     expect(system.success.value)
       .toBe('Regalfach von Bestand #1 erfolgreich aktualisiert!')
@@ -450,5 +458,67 @@ describe('StorageView', () => {
 
     expect(wrapper.find('.storage-selection-guide').exists())
       .toBe(false)
+  })
+  
+  // Ausgeliehene Paare aus dem zentralen Anwendungszustand darstellen
+  it('zeigt ausgeliehene Paare innerhalb der reservierten Regalkapazität an', async () => {
+    getAllSkates.mockResolvedValue([skate])
+
+    const wrapper = mountStorageView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    // Regal A enthält keine ausgeliehenen Paare
+    expect(wrapper.find('.storage-rented').exists()).toBe(false)
+
+    // Zu Regal B mit teilweise ausgeliehenem Bestand wechseln
+    await wrapper.findAll('.storage-tabs button')[1].trigger('click')
+
+    expect(wrapper.get('.storage-rented').text())
+      .toBe('davon 2 Paar(e) aktuell ausgeliehen')
+
+    expect(wrapper.get('.storage-count').text())
+      .toMatch(/5\s*\/\s*10/)
+
+    expect(wrapper.get('.storage-free').text())
+      .toContain('5 Slot(s) frei')
+
+    expect(wrapper.text()).toContain(
+      'Ausgeliehene Paare belegen weiterhin ihre reservierten Regalslots.'
+    )
+  })
+
+  // Aktualisierte Ausleihinformationen an die Regalübersicht weitergeben
+  it('aktualisiert die Ausleihinformationen bei geänderten Bestandsdaten', async () => {
+    getAllSkates.mockResolvedValue([skate])
+
+    const wrapper = mountStorageView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    await wrapper.findAll('.storage-tabs button')[1].trigger('click')
+
+    expect(wrapper.get('.storage-rented').text())
+      .toBe('davon 2 Paar(e) aktuell ausgeliehen')
+
+    // Bestandsdaten nach einer weiteren Ausleihe aktualisieren
+    system.skates.value = [{
+      ...skate,
+      availableQuantity: 2,
+    }]
+
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.get('.storage-rented').text())
+      .toBe('davon 3 Paar(e) aktuell ausgeliehen')
+
+    // Reservierte Lagerkapazität unverändert darstellen
+    expect(wrapper.get('.storage-count').text())
+      .toMatch(/5\s*\/\s*10/)
+
+    expect(wrapper.get('.storage-free').text())
+      .toContain('5 Slot(s) frei')
   })
 })

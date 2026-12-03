@@ -160,6 +160,8 @@ Schlittschuhverleih/
 │   │   │   └── useRentalSystem.js
 │   │   ├── features/
 │   │   │   ├── rentals/
+│   │   │   │   ├── RentalForm.vue
+│   │   │   │   └── RentalList.vue
 │   │   │   ├── skates/
 │   │   │   │   ├── SkateForm.vue
 │   │   │   │   └── SkateList.vue
@@ -175,6 +177,7 @@ Schlittschuhverleih/
 │   │   │   ├── skateApi.js
 │   │   │   └── storageApi.js
 │   │   ├── views/
+│   │   │   ├── RentalsView.vue
 │   │   │   ├── SkatesView.vue
 │   │   │   └── StorageView.vue
 │   │   ├── App.vue

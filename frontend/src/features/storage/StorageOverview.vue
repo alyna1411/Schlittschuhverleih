@@ -1,9 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue'
 
-// Lagerorte und Einstellungen für die Regalfachauswahl
+// Lagerorte, Schlittschuhbestände und Einstellungen für die Regalfachauswahl
 const props = defineProps({
   locations: { type: Array, default: () => [] },
+  skates: { type: Array, default: () => [] },
   selectionMode: { type: Boolean, default: false },
   requiredCapacity: { type: Number, default: 1 },
   currentLocation: { type: String, default: '' },
@@ -29,6 +30,25 @@ const occupiedTotal = computed(() =>
 const capacityTotal = computed(() =>
   visibleLocations.value.reduce((sum, l) => sum + l.maxCapacity, 0)
 )
+
+// Anzahl ausgeliehener Schlittschuhpaare je Regalfach berechnen
+const rentedPairsByLocation = computed(() => {
+  const counts = new Map()
+
+  for (const skate of props.skates) {
+    const rented = skate.totalQuantity - skate.availableQuantity
+    const previous = counts.get(skate.storageLocation) ?? 0
+
+    counts.set(skate.storageLocation, previous + rented)
+  }
+
+  return counts
+})
+
+// Anzahl ausgeliehener Paare für ein bestimmtes Regalfach ermitteln
+function rentedPairs(code) {
+  return rentedPairsByLocation.value.get(code) ?? 0
+}
 
 // Prüfen, ob ein Regalfach für die Neuanlage oder den Lagerortwechsel geeignet ist
 function canSelect(location) {
@@ -143,6 +163,14 @@ function status(location) {
                 ? `Leer · ${location.freeCapacity} Slot(s) frei`
                 : `${location.freeCapacity} Slot(s) frei`
           }}
+        </span>
+
+        <!-- Ausgeliehene Paare innerhalb der reservierten Lagerkapazität anzeigen -->
+        <span
+          v-if="rentedPairs(location.code) > 0"
+          class="storage-rented"
+        >
+          davon {{ rentedPairs(location.code) }} Paar(e) aktuell ausgeliehen
         </span>
 
         <!-- Eignung des Regalfachs im Auswahlmodus anzeigen -->

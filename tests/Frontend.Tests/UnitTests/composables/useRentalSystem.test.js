@@ -8,6 +8,10 @@ import {
   updateSkateQuantity,
   updateSkateStorage,
 } from '../../../../frontend/src/services/skateApi.js'
+import {
+  getAllRentals,
+  createRental,
+} from '../../../../frontend/src/services/rentalApi.js'
 
 // API-Aufrufe durch Mock-Funktionen ersetzen
 vi.mock('../../../../frontend/src/services/storageApi.js', () => ({
@@ -21,6 +25,11 @@ vi.mock('../../../../frontend/src/services/skateApi.js', () => ({
   updateSkateStorage: vi.fn(),
 }))
 
+vi.mock('../../../../frontend/src/services/rentalApi.js', () => ({
+  getAllRentals: vi.fn(),
+  createRental: vi.fn(),
+}))
+
 let system
 let scope
 
@@ -28,6 +37,7 @@ let scope
 beforeEach(() => {
   getAllStorageLocations.mockResolvedValue([])
   getAllSkates.mockResolvedValue([])
+  getAllRentals.mockResolvedValue([])
 
   scope = effectScope()
   system = scope.run(() => createRentalSystem())
@@ -38,6 +48,7 @@ afterEach(() => {
   scope?.stop()
   scope = undefined
   vi.useRealTimers()
+  vi.unstubAllGlobals()
   vi.resetAllMocks()
 })
 
@@ -105,18 +116,45 @@ const createdSkate = {
   storageLocation: 'C1.1',
 }
 
+// Erwartete API-Antwort nach erfolgreicher Schlittschuhausleihe
+const createdRental = {
+  id: 1,
+  skateId: 1,
+  type: 'Eiskunstlauf',
+  category: 'Damen',
+  color: 'Weiß',
+  size: 38,
+  rentedAt: '2026-12-03T14:30:00Z',
+  returnCode: 'ABCD-EFGH',
+}
+
+// Aktualisierte Bestandsdaten nach der Ausleihe eines Schlittschuhpaars
+const skatesAfterRental = skates.map(skate =>
+  skate.id === createdRental.skateId
+    ? {
+        ...skate,
+        availableQuantity: skate.availableQuantity - 1,
+      }
+    : skate
+)
+
 describe('useRentalSystem', () => {
   // Anwendungszustand ohne vorhandene Daten initialisieren
   it('initialisiert einen leeren Anwendungszustand', () => {
     expect(system.skates.value).toEqual([])
+    expect(system.rentals.value).toEqual([])
     expect(system.storageLocations.value).toEqual([])
     expect(system.error.value).toBe('')
     expect(system.success.value).toBe('')
+    expect(system.lastRentalCode.value).toBe('')
+    expect(system.lastRentalSkateId.value).toBeNull()
+    expect(system.selectedSkateId.value).toBeNull()
     expect(system.selectedStorageLocation.value).toBe('')
     expect(system.selectingStorageLocation.value).toBe(false)
     expect(system.requiredStorageCapacity.value).toBe(1)
     expect(system.totalPairs.value).toBe(0)
     expect(system.availablePairs.value).toBe(0)
+    expect(system.rentedPairs.value).toBe(0)
     expect(system.storageSelectionSkateId.value).toBeNull()
   })
 
@@ -142,6 +180,52 @@ describe('useRentalSystem', () => {
     expect(system.error.value).toBe('')
   })
 
+  // Aktive Ausleihen abrufen und im reaktiven Zustand speichern
+  it('lädt die aktiven Ausleihen erfolgreich', async () => {
+    getAllSkates.mockResolvedValue(skatesAfterRental)
+    getAllRentals.mockResolvedValue([createdRental])
+    getAllStorageLocations.mockResolvedValue(locations)
+
+    await system.loadAll()
+
+    expect(getAllSkates).toHaveBeenCalledOnce()
+    expect(getAllRentals).toHaveBeenCalledOnce()
+    expect(getAllStorageLocations).toHaveBeenCalledOnce()
+
+    expect(system.skates.value).toEqual(skatesAfterRental)
+    expect(system.rentals.value).toEqual([createdRental])
+    expect(system.storageLocations.value).toEqual(locations)
+    expect(system.error.value).toBe('')
+
+    // Das Laden aktiver Ausleihen darf keinen Erfolgsdialog vorbereiten
+    expect(system.lastRentalCode.value).toBe('')
+    expect(system.lastRentalSkateId.value).toBeNull()
+  })
+
+  // Bestands- und Lagerdaten trotz fehlgeschlagenem Ausleihabruf übernehmen
+  it('behandelt Fehler beim Laden aktiver Ausleihen', async () => {
+    getAllSkates.mockResolvedValue(skatesAfterRental)
+    getAllStorageLocations.mockResolvedValue(locations)
+
+    getAllRentals.mockRejectedValue(
+      new Error('Ausleihen konnten nicht geladen werden.')
+    )
+
+    await system.loadAll()
+
+    expect(system.error.value)
+      .toBe('Ausleihen konnten nicht geladen werden.')
+
+    expect(system.rentals.value).toEqual([])
+    expect(system.skates.value).toEqual(skatesAfterRental)
+    expect(system.storageLocations.value).toEqual(locations)
+
+    // Bestandskennzahlen bleiben unabhängig vom Ausleihabruf verfügbar
+    expect(system.totalPairs.value).toBe(10)
+    expect(system.availablePairs.value).toBe(9)
+    expect(system.rentedPairs.value).toBe(1)
+  })
+
   // Zusammengefasste Kapazitäten je Regal berechnen
   it('berechnet die Kapazitäten der Regale korrekt', async () => {
     getAllStorageLocations.mockResolvedValue(locations)
@@ -155,14 +239,16 @@ describe('useRentalSystem', () => {
     ])
   })
 
-  // Gesamtbestand und verfügbare Schlittschuhpaare berechnen
+  // Gesamtbestand, verfügbare und ausgeliehene Schlittschuhpaare berechnen
   it('berechnet die Bestandskennzahlen korrekt', async () => {
-    getAllSkates.mockResolvedValue(skates)
+    getAllSkates.mockResolvedValue(skatesAfterRental)
+    getAllRentals.mockResolvedValue([createdRental])
 
     await system.loadAll()
 
     expect(system.totalPairs.value).toBe(10)
-    expect(system.availablePairs.value).toBe(10)
+    expect(system.availablePairs.value).toBe(9)
+    expect(system.rentedPairs.value).toBe(1)
   })
 
   // Fehler beim Laden der Lagerorte im Zustand speichern
@@ -354,6 +440,226 @@ describe('useRentalSystem', () => {
     expect(system.error.value).toBe(
       'Speichern erfolgreich, aber die Anzeige konnte nicht aktualisiert werden: Lagerorte konnten nicht geladen werden.'
     )
+  })
+
+  // Ausleihe durchführen und betroffene Anwendungsdaten aktualisieren
+  it('leiht Schlittschuhe erfolgreich aus', async () => {
+    system.skates.value = skates
+    system.storageLocations.value = locations
+    system.selectedSkateId.value = 1
+    system.selectedStorageLocation.value = 'C1.1'
+
+    createRental.mockResolvedValue(createdRental)
+    getAllSkates.mockResolvedValue(skatesAfterRental)
+    getAllRentals.mockResolvedValue([createdRental])
+
+    const result = await system.rentSkate(1)
+
+    // Korrekten API-Aufruf überprüfen
+    expect(createRental).toHaveBeenCalledOnce()
+    expect(createRental).toHaveBeenCalledWith({
+      skateId: 1,
+    })
+
+    // Ausschließlich betroffene Anwendungsdaten erneut laden
+    expect(getAllSkates).toHaveBeenCalledOnce()
+    expect(getAllRentals).toHaveBeenCalledOnce()
+    expect(getAllStorageLocations).not.toHaveBeenCalled()
+
+    expect(result).toBe(true)
+
+    // Aktualisierte Bestands- und Ausleihdaten überprüfen
+    expect(system.skates.value).toEqual(skatesAfterRental)
+    expect(system.rentals.value).toEqual([createdRental])
+    expect(system.totalPairs.value).toBe(10)
+    expect(system.availablePairs.value).toBe(9)
+    expect(system.rentedPairs.value).toBe(1)
+
+    // Reservierte Lagerkapazität unverändert erhalten
+    expect(system.storageLocations.value).toEqual(locations)
+    expect(system.shelfCapacity.value).toEqual([
+      { shelf: 'A', occupied: 8, maximum: 20 },
+      { shelf: 'B', occupied: 2, maximum: 10 },
+      { shelf: 'C', occupied: 0, maximum: 10 },
+    ])
+
+    // Rückgabecode und Auswahlzustand überprüfen
+    expect(system.lastRentalCode.value).toBe('ABCD-EFGH')
+    expect(system.lastRentalSkateId.value).toBe(1)
+    expect(system.selectedSkateId.value).toBe(1)
+    expect(system.selectedStorageLocation.value).toBe('C1.1')
+
+    expect(system.success.value).toBe(
+      'Schlittschuhe #1 erfolgreich ausgeliehen! Rückgabecode: ABCD-EFGH'
+    )
+
+    expect(system.error.value).toBe('')
+  })
+
+  // Rückgabecode nach weiteren erfolgreichen Ausleihen aktualisieren
+  it('übernimmt den Rückgabecode der letzten erfolgreichen Ausleihe', async () => {
+    const secondRental = {
+      ...createdRental,
+      id: 2,
+      rentedAt: '2026-12-03T14:35:00Z',
+      returnCode: 'JKLM-NPQR',
+    }
+
+    const skatesAfterSecondRental = skatesAfterRental.map(skate =>
+      skate.id === 1
+        ? {
+            ...skate,
+            availableQuantity: skate.availableQuantity - 1,
+          }
+        : skate
+    )
+
+    system.skates.value = skates
+    system.storageLocations.value = locations
+
+    createRental
+      .mockResolvedValueOnce(createdRental)
+      .mockResolvedValueOnce(secondRental)
+
+    getAllSkates
+      .mockResolvedValueOnce(skatesAfterRental)
+      .mockResolvedValueOnce(skatesAfterSecondRental)
+
+    getAllRentals
+      .mockResolvedValueOnce([createdRental])
+      .mockResolvedValueOnce([secondRental, createdRental])
+
+    // Erste Ausleihe durchführen
+    expect(await system.rentSkate(1)).toBe(true)
+    expect(system.lastRentalCode.value).toBe('ABCD-EFGH')
+
+    // Zweite Ausleihe desselben Bestands durchführen
+    expect(await system.rentSkate(1)).toBe(true)
+
+    expect(createRental).toHaveBeenCalledTimes(2)
+    expect(getAllSkates).toHaveBeenCalledTimes(2)
+    expect(getAllRentals).toHaveBeenCalledTimes(2)
+    expect(getAllStorageLocations).not.toHaveBeenCalled()
+
+    expect(system.lastRentalCode.value).toBe('JKLM-NPQR')
+    expect(system.lastRentalSkateId.value).toBe(1)
+    expect(system.rentals.value).toEqual([secondRental, createdRental])
+
+    expect(system.totalPairs.value).toBe(10)
+    expect(system.availablePairs.value).toBe(8)
+    expect(system.rentedPairs.value).toBe(2)
+    expect(system.storageLocations.value).toEqual(locations)
+
+    expect(system.success.value).toBe(
+      'Schlittschuhe #1 erfolgreich ausgeliehen! Rückgabecode: JKLM-NPQR'
+    )
+
+    expect(system.error.value).toBe('')
+  })
+
+  // Abgelehnte Ausleihen ohne Veränderung der Anwendungsdaten behandeln
+  it.each([
+    [1, 'Schlittschuhe aktuell nicht verfügbar.'],
+    [99999, 'Schlittschuhe existieren nicht.'],
+  ])('behandelt Fehler bei einer Ausleihe von Bestand #%s: %s', async (
+    id,
+    message,
+  ) => {
+    system.skates.value = skatesAfterRental
+    system.rentals.value = [createdRental]
+    system.storageLocations.value = locations
+    system.success.value = 'Vorherige Erfolgsmeldung'
+
+    createRental.mockRejectedValue(new Error(message))
+
+    const result = await system.rentSkate(id)
+
+    expect(createRental).toHaveBeenCalledOnce()
+    expect(createRental).toHaveBeenCalledWith({
+      skateId: id,
+    })
+
+    expect(result).toBe(false)
+    expect(system.error.value).toBe(message)
+    expect(system.success.value).toBe('')
+
+    // Nach fehlgeschlagener Ausleihe keinen Rückgabecode übernehmen
+    expect(system.lastRentalCode.value).toBe('')
+    expect(system.lastRentalSkateId.value).toBeNull()
+
+    // Keine erneuten Datenabrufe nach abgelehnter Ausleihe
+    expect(getAllSkates).not.toHaveBeenCalled()
+    expect(getAllRentals).not.toHaveBeenCalled()
+    expect(getAllStorageLocations).not.toHaveBeenCalled()
+
+    // Bisherige Daten und Kennzahlen unverändert erhalten
+    expect(system.skates.value).toEqual(skatesAfterRental)
+    expect(system.rentals.value).toEqual([createdRental])
+    expect(system.storageLocations.value).toEqual(locations)
+
+    expect(system.totalPairs.value).toBe(10)
+    expect(system.availablePairs.value).toBe(9)
+    expect(system.rentedPairs.value).toBe(1)
+  })
+
+  // Erfolgreiche Ausleihe trotz nachfolgendem Ladefehler bestätigen
+  it.each([
+    ['Bestandsdaten', 'Schlittschuhbestände konnten nicht geladen werden.'],
+    ['Ausleihdaten', 'Ausleihen konnten nicht geladen werden.'],
+  ])('erhält den Rückgabecode bei fehlgeschlagener Aktualisierung der %s', async (
+    failedData,
+    message,
+  ) => {
+    system.skates.value = skates
+    system.storageLocations.value = locations
+
+    createRental.mockResolvedValue(createdRental)
+    getAllSkates.mockResolvedValue(skatesAfterRental)
+    getAllRentals.mockResolvedValue([createdRental])
+
+    // Fehler beim erneuten Laden einer der betroffenen Datenquellen simulieren
+    if (failedData === 'Bestandsdaten') {
+      getAllSkates.mockRejectedValue(new Error(message))
+    } else {
+      getAllRentals.mockRejectedValue(new Error(message))
+    }
+
+    const result = await system.rentSkate(1)
+
+    // Erfolgreiche Ausleihe unabhängig vom Ladefehler bestätigen
+    expect(result).toBe(true)
+
+    expect(createRental).toHaveBeenCalledOnce()
+    expect(getAllSkates).toHaveBeenCalledOnce()
+    expect(getAllRentals).toHaveBeenCalledOnce()
+    expect(getAllStorageLocations).not.toHaveBeenCalled()
+
+    expect(system.lastRentalCode.value).toBe('ABCD-EFGH')
+    expect(system.lastRentalSkateId.value).toBe(1)
+
+    expect(system.success.value).toBe(
+      'Schlittschuhe #1 erfolgreich ausgeliehen! Rückgabecode: ABCD-EFGH'
+    )
+
+    expect(system.error.value).toBe(
+      `Speichern erfolgreich, aber die Anzeige konnte nicht aktualisiert werden: ${message}`
+    )
+
+    // Erfolgreich geladene Daten übernehmen und bisherige Daten bei Ladefehler erhalten
+    if (failedData === 'Bestandsdaten') {
+      expect(system.skates.value).toEqual(skates)
+      expect(system.rentals.value).toEqual([createdRental])
+      expect(system.availablePairs.value).toBe(10)
+      expect(system.rentedPairs.value).toBe(0)
+    } else {
+      expect(system.skates.value).toEqual(skatesAfterRental)
+      expect(system.rentals.value).toEqual([])
+      expect(system.availablePairs.value).toBe(9)
+      expect(system.rentedPairs.value).toBe(1)
+    }
+
+    expect(system.totalPairs.value).toBe(10)
+    expect(system.storageLocations.value).toEqual(locations)
   })
 
   // Bestand erhöhen oder reduzieren und betroffene Anwendungsdaten aktualisieren
@@ -743,6 +1049,76 @@ describe('useRentalSystem', () => {
     expect(system.storageLocations.value).toEqual(locations)
   })
 
+  // Rückgabecode erfolgreich in die Zwischenablage kopieren
+  it('kopiert den letzten Rückgabecode in die Zwischenablage', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+
+    vi.stubGlobal('navigator', {
+      clipboard: {
+        writeText,
+      },
+    })
+
+    system.lastRentalCode.value = 'ABCD-EFGH'
+    system.error.value = 'Vorherige Fehlermeldung'
+
+    await system.copyRentalCode()
+
+    expect(writeText).toHaveBeenCalledOnce()
+    expect(writeText).toHaveBeenCalledWith('ABCD-EFGH')
+
+    expect(system.success.value).toBe('Rückgabecode kopiert!')
+    expect(system.error.value).toBe('')
+
+    // Rückgabecode nach dem Kopieren unverändert erhalten
+    expect(system.lastRentalCode.value).toBe('ABCD-EFGH')
+  })
+
+  // Fehler beim Zugriff auf die Zwischenablage verständlich melden
+  it('behandelt Fehler beim Kopieren des Rückgabecodes', async () => {
+    const writeText = vi.fn().mockRejectedValue(
+      new Error('Zugriff auf die Zwischenablage verweigert.')
+    )
+
+    vi.stubGlobal('navigator', {
+      clipboard: {
+        writeText,
+      },
+    })
+
+    system.lastRentalCode.value = 'ABCD-EFGH'
+    system.success.value = 'Vorherige Erfolgsmeldung'
+
+    await system.copyRentalCode()
+
+    expect(writeText).toHaveBeenCalledOnce()
+    expect(writeText).toHaveBeenCalledWith('ABCD-EFGH')
+
+    expect(system.error.value)
+      .toBe('Rückgabecode konnte nicht kopiert werden.')
+
+    expect(system.success.value).toBe('')
+    expect(system.lastRentalCode.value).toBe('ABCD-EFGH')
+  })
+
+  // Kopiervorgang ohne vorhandenen Rückgabecode verhindern
+  it('verhindert das Kopieren eines leeren Rückgabecodes', async () => {
+    const writeText = vi.fn()
+
+    vi.stubGlobal('navigator', {
+      clipboard: {
+        writeText,
+      },
+    })
+
+    await system.copyRentalCode()
+
+    expect(writeText).not.toHaveBeenCalled()
+    expect(system.lastRentalCode.value).toBe('')
+    expect(system.success.value).toBe('')
+    expect(system.error.value).toBe('')
+  })
+
   // Erfolgs- und Fehlermeldungen beim Schließen zurücksetzen
   it('setzt die Benachrichtigungen zurück', () => {
     system.error.value = 'Testfehlermeldung'
@@ -768,5 +1144,31 @@ describe('useRentalSystem', () => {
 
     vi.advanceTimersByTime(1)
     expect(system.success.value).toBe('')
+  })
+
+  // Rückgabecode unabhängig von der zeitlich begrenzten Erfolgsmeldung erhalten
+  it('erhält den Rückgabecode nach dem automatischen Ausblenden der Erfolgsmeldung', async () => {
+    vi.useFakeTimers()
+
+    createRental.mockResolvedValue(createdRental)
+    getAllSkates.mockResolvedValue(skatesAfterRental)
+    getAllRentals.mockResolvedValue([createdRental])
+
+    const result = await system.rentSkate(1)
+
+    expect(result).toBe(true)
+    expect(system.success.value).not.toBe('')
+    expect(system.lastRentalCode.value).toBe('ABCD-EFGH')
+
+    // Ausführung des Vue-Watchers abwarten
+    await nextTick()
+
+    vi.advanceTimersByTime(6000)
+
+    // Nur die Erfolgsmeldung darf automatisch verschwinden
+    expect(system.success.value).toBe('')
+    expect(system.lastRentalCode.value).toBe('ABCD-EFGH')
+    expect(system.lastRentalSkateId.value).toBe(1)
+    expect(system.rentals.value).toEqual([createdRental])
   })
 })

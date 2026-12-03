@@ -155,6 +155,11 @@ async function cancelSelection() {
           </small>
         </div>
       </div>
+
+      <!-- Auf reservierte Lagerkapazitäten bei aktiven Ausleihen hinweisen -->
+      <p class="panel-description">
+        Ausgeliehene Paare belegen weiterhin ihre reservierten Regalslots.
+      </p>
     </div>
   </section>
 
@@ -167,6 +172,7 @@ async function cancelSelection() {
     <div class="panel-body">
       <StorageOverview
         :locations="system.storageLocations.value"
+        :skates="system.skates.value"
         :selection-mode="system.selectingStorageLocation.value"
         :required-capacity="system.requiredStorageCapacity.value"
         :current-location="currentStorageLocation"

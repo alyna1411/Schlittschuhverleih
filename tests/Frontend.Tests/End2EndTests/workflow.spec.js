@@ -29,6 +29,11 @@ test('Schlittschuhe mit Regalfachauswahl erfassen und Bestandsmengen ändern', a
       return json(skates)
     }
 
+    // Aktive Ausleihen laden
+    if (path === '/api/rentals' && method === 'GET') {
+      return json([])
+    }
+
     // Regalübersicht laden
     if (path === '/api/storage' && method === 'GET') {
       return json(allSlots.map((code, index) => {
@@ -567,6 +572,20 @@ test('Schlittschuhbestände unter Berücksichtigung der Lagerkapazität verschie
       return json(skates)
     }
 
+    // Aktive Ausleihen des teilweise ausgeliehenen Bestands laden
+    if (path === '/api/rentals' && method === 'GET') {
+      return json(['ABCD-EFGH', 'JKLM-NPQR'].map((returnCode, index) => ({
+        id: index + 1,
+        skateId: 1,
+        type: skates[0].type,
+        category: skates[0].category,
+        color: skates[0].color,
+        size: skates[0].size,
+        rentedAt: '2026-12-03T14:30:00Z',
+        returnCode,
+      })))
+    }
+
     // Aktuelle Regalfachbelegung anhand der Bestandsdaten berechnen
     if (path === '/api/storage' && method === 'GET') {
       return json(allSlots.map((code, index) => {
@@ -937,4 +956,287 @@ test('Schlittschuhbestände unter Berücksichtigung der Lagerkapazität verschie
   await expect(page.locator('.toast-error')).toHaveCount(0)
 
   expect(storageRequests).toBe(2)
+})
+
+test('Schlittschuhe ausleihen und aktive Ausleihen sowie Lagerkapazität prüfen', async ({ page }) => {
+  // Vorhandenen Schlittschuhbestand für den Ausleihvorgang vorbereiten
+  const skate = {
+    id: 1,
+    type: 'Eiskunstlauf',
+    category: 'Damen',
+    color: 'Weiß',
+    size: 38,
+    totalQuantity: 2,
+    availableQuantity: 2,
+    storageLocation: 'A1.1',
+  }
+
+  const rentals = []
+  const returnCode = 'ABCD-EFGH'
+  let rentalRequests = 0
+
+  // Testdaten für alle 27 Regalfächer erzeugen
+  const allSlots = ['A', 'B', 'C'].flatMap(shelf =>
+    [1, 2, 3].flatMap(row =>
+      [1, 2, 3].map(column => `${shelf}${row}.${column}`)
+    )
+  )
+
+  // API-Aufrufe unabhängig von der tatsächlichen Datenbank behandeln
+  await page.route('**/api/**', async route => {
+    const request = route.request()
+    const method = request.method()
+    const path = new URL(request.url()).pathname
+
+    const json = (data, status = 200) =>
+      route.fulfill({ status, json: data })
+
+    // Schlittschuhbestand laden
+    if (path === '/api/skates' && method === 'GET') {
+      return json([skate])
+    }
+
+    // Aktive Ausleihen laden
+    if (path === '/api/rentals' && method === 'GET') {
+      return json(rentals)
+    }
+
+    // Reservierte Lagerkapazität anhand der Gesamtmenge berechnen
+    if (path === '/api/storage' && method === 'GET') {
+      return json(allSlots.map((code, index) => {
+        const occupiedPairs = code === skate.storageLocation
+          ? skate.totalQuantity
+          : 0
+
+        return {
+          id: index + 1,
+          code,
+          maxCapacity: 10,
+          occupiedPairs,
+          freeCapacity: 10 - occupiedPairs,
+        }
+      }))
+    }
+
+    // Ausleihe speichern und vollständige Ausleihdaten zurückgeben
+    if (path === '/api/rentals' && method === 'POST') {
+      rentalRequests++
+
+      const { skateId } = request.postDataJSON()
+
+      if (skateId !== skate.id || skate.availableQuantity <= 0) {
+        return json({
+          detail: 'Schlittschuhe aktuell nicht verfügbar.',
+        }, 409)
+      }
+
+      skate.availableQuantity--
+
+      const rental = {
+        id: 11,
+        skateId: skate.id,
+        type: skate.type,
+        category: skate.category,
+        color: skate.color,
+        size: skate.size,
+        rentedAt: '2026-12-03T14:30:00Z',
+        returnCode,
+      }
+
+      rentals.push(rental)
+
+      return json(rental, 201)
+    }
+
+    return route.fulfill({
+      status: 404,
+      body: 'Nicht gefunden',
+    })
+  })
+
+  // Anwendung öffnen und vorhandenen Bestand laden
+  await page.goto('/')
+
+  await expect(page).toHaveURL(/\/skates$/)
+
+  const navbar = page.locator('.navbar')
+  const row = page.locator('#bestand tbody tr')
+  const stats = page.locator('.stat-card strong')
+  const dialog = page.locator('.rental-dialog')
+
+  await expect(row).toHaveCount(1)
+  await expect(stats.nth(0)).toHaveText('2')
+  await expect(stats.nth(1)).toHaveText('2')
+  await expect(stats.nth(2)).toHaveText('0')
+
+  // ==================================================
+  // 1. AUSLEIHDIALOG ÖFFNEN
+  // ==================================================
+
+  await row.getByRole('button', {
+    name: 'Schlittschuhe aus Bestand #1 ausleihen',
+    exact: true,
+  }).click()
+
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toContainText('Bestand #1')
+
+  // Öffnen des Dialogs darf noch keine Ausleihe auslösen
+  expect(rentalRequests).toBe(0)
+
+  // ==================================================
+  // 2. AUSLEIHE BESTÄTIGEN
+  // ==================================================
+
+  // POST-Anfrage zur Überprüfung der übermittelten Daten erfassen
+  const rentalRequest = page.waitForRequest(request =>
+    new URL(request.url()).pathname === '/api/rentals' &&
+    request.method() === 'POST'
+  )
+
+  await dialog.getByRole('button', {
+    name: 'Ausleihe bestätigen',
+    exact: true,
+  }).click()
+
+  expect((await rentalRequest).postDataJSON()).toEqual({
+    skateId: 1,
+  })
+
+  // Erfolgreiche Ausleihe und Rückgabecode anzeigen
+  await expect(dialog.locator('.return-code'))
+    .toHaveText(returnCode)
+
+  await expect(
+    dialog.getByRole('heading', {
+      name: 'Ausleihe erfolgreich',
+    })
+  ).toBeVisible()
+
+  await dialog.getByRole('button', {
+    name: 'Verstanden',
+    exact: true,
+  }).click()
+
+  await expect(dialog).not.toBeVisible()
+
+  // Aktualisierte Bestandskennzahlen überprüfen
+  await expect(stats.nth(0)).toHaveText('2')
+  await expect(stats.nth(1)).toHaveText('1')
+  await expect(stats.nth(2)).toHaveText('1')
+
+  await expect(row.locator('.availability')).toHaveText('1')
+
+  // Erfolgsmeldung vor dem Navigationswechsel schließen, sofern noch sichtbar
+  const toast = page.locator('.toast-success')
+
+  if (await toast.isVisible()) {
+    await toast.getByRole('button', {
+      name: 'Benachrichtigung schließen',
+    }).click()
+  }
+
+  // ==================================================
+  // 3. AKTIVE AUSLEIHEN ANZEIGEN
+  // ==================================================
+
+  // Über die Kennzahl zur Ausleihübersicht wechseln
+  await page.getByRole('button', {
+    name: /Ausgeliehen/,
+  }).click()
+
+  await expect(page).toHaveURL(/\/rentals$/)
+
+  await expect(
+    navbar.getByRole('button', {
+      name: 'Ausleihe',
+      exact: true,
+    })
+  ).toHaveAttribute('aria-current', 'page')
+
+  const rentalRows = page.locator('#ausleihen tbody tr')
+  const search = page.locator('#rental-search')
+
+  await expect(rentalRows).toHaveCount(1)
+
+  await expect(rentalRows.first().locator('.return-code'))
+    .toHaveText(returnCode)
+
+  // ==================================================
+  // 4. AUSLEIHEN SUCHEN
+  // ==================================================
+
+  // Ausleihe anhand ihrer Ausleih-ID suchen
+  await search.fill('11')
+
+  await expect(rentalRows).toHaveCount(1)
+
+  // Ausleihe anhand ihrer Bestands-ID suchen
+  await search.fill('1')
+
+  await expect(rentalRows).toHaveCount(1)
+
+  // Nicht vorhandene ID suchen
+  await search.fill('999')
+
+  await expect(page.locator('#ausleihen'))
+    .toContainText('Keine passenden Ausleihen gefunden.')
+
+  // Suche zurücksetzen und vollständige Ausleihliste anzeigen
+  await page.getByRole('button', {
+    name: 'Zurücksetzen',
+    exact: true,
+  }).click()
+
+  await expect(rentalRows).toHaveCount(1)
+
+  // ==================================================
+  // 5. RESERVIERTE LAGERKAPAZITÄT PRÜFEN
+  // ==================================================
+
+  await navbar.getByRole('button', {
+    name: /Regalübersicht/,
+  }).click()
+
+  await expect(page).toHaveURL(/\/storage$/)
+
+  const slot = page.locator('.storage-slot').filter({
+    has: page.getByText('A1.1', { exact: true }),
+  })
+
+  // Ausgeliehene Paare geben keine reservierte Lagerkapazität frei
+  await expect(slot.locator('.storage-count'))
+    .toHaveText('2/10')
+
+  await expect(slot.locator('.storage-free'))
+    .toContainText('8 Slot(s) frei')
+
+  await expect(slot.locator('.storage-rented'))
+    .toHaveText('davon 1 Paar(e) aktuell ausgeliehen')
+
+  // ==================================================
+  // 6. ERNEUTES LADEN DER ANWENDUNG
+  // ==================================================
+
+  // Bereits gespeicherte Testdaten erneut abrufen
+  await page.reload()
+
+  await expect(slot.locator('.storage-rented'))
+    .toHaveText('davon 1 Paar(e) aktuell ausgeliehen')
+
+  // Zum Schlittschuhbestand zurückkehren
+  await navbar.getByRole('button', {
+    name: /Schlittschuhbestand/,
+  }).click()
+
+  await expect(page).toHaveURL(/\/skates$/)
+
+  await expect(stats.nth(0)).toHaveText('2')
+  await expect(stats.nth(1)).toHaveText('1')
+  await expect(stats.nth(2)).toHaveText('1')
+
+  await expect(page.locator('.toast-error')).toHaveCount(0)
+
+  // Genau eine Ausleihe wurde durchgeführt
+  expect(rentalRequests).toBe(1)
 })

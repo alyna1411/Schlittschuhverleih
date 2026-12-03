@@ -3,6 +3,7 @@ import {
   getAllSkates, createSkate, updateSkateQuantity,
   updateSkateStorage,
 } from '../services/skateApi'
+import { getAllRentals, createRental } from '../services/rentalApi'
 import { getAllStorageLocations } from '../services/storageApi'
 
 export const rentalSystemKey = Symbol('rental-system')
@@ -15,9 +16,15 @@ export function useRentalSystem() {
 
 export function createRentalSystem() {
   const skates = ref([])
+  const rentals = ref([])
   const storageLocations = ref([])
   const error = ref('')
   const success = ref('')
+
+  // Auswahlzustand und Rückgabecode der letzten erfolgreichen Ausleihe
+  const lastRentalCode = ref('')
+  const lastRentalSkateId = ref(null)
+  const selectedSkateId = ref(null)
 
   // Auswahlzustand über den Wechsel zwischen Bestand und Regalübersicht erhalten
   const selectedStorageLocation = ref('')
@@ -78,6 +85,9 @@ export function createRentalSystem() {
   // Gesamtbestand und verfügbare Schlittschuhpaare berechnen
   const totalPairs = computed(() => skates.value.reduce((sum, s) => sum + s.totalQuantity, 0))
   const availablePairs = computed(() => skates.value.reduce((sum, s) => sum + s.availableQuantity, 0))
+  
+  // Anzahl der aktuell ausgeliehenen Schlittschuhpaare berechnen
+  const rentedPairs = computed(() => totalPairs.value - availablePairs.value)
 
   // Belegung und maximale Kapazität je Regal berechnen
   const shelfCapacity = computed(() => ['A', 'B', 'C'].map(shelf => {
@@ -101,9 +111,13 @@ export function createRentalSystem() {
     success.value = ''
   }
 
-  // Schlittschuhbestände und Lagerorte vom Backend abrufen
+  // Schlittschuhbestände, aktive Ausleihen und Lagerorte vom Backend abrufen
   async function loadSkates() {
     skates.value = await getAllSkates()
+  }
+
+  async function loadRentals() {
+    rentals.value = await getAllRentals()
   }
 
   async function loadStorage() {
@@ -112,7 +126,12 @@ export function createRentalSystem() {
 
   // Anwendungsdaten unabhängig voneinander laden
   async function loadAll() {
-    const results = await Promise.allSettled([loadSkates(), loadStorage()])
+    const results = await Promise.allSettled([
+      loadSkates(),
+      loadRentals(),
+      loadStorage(),
+    ])
+
     const failure = results.find(result => result.status === 'rejected')
 
     if (failure) {
@@ -134,7 +153,7 @@ export function createRentalSystem() {
     }
 
     // Erfolgreiche API-Aktion nicht durch einen nachfolgenden Ladefehler entwerten
-    success.value = message
+    success.value = typeof message === 'function' ? message(result) : message
 
     try {
       await Promise.all(reload.map(loader => loader()))
@@ -152,6 +171,23 @@ export function createRentalSystem() {
       [loadSkates, loadStorage],
       'Schlittschuhe erfolgreich hinzugefügt!',
     )
+  }
+
+  // Schlittschuhe ausleihen und Bestands- sowie Ausleihdaten aktualisieren
+  async function rentSkate(id) {
+    const response = await runAction(
+      () => createRental({ skateId: id }),
+      [loadSkates, loadRentals],
+      result => `Schlittschuhe #${id} erfolgreich ausgeliehen! Rückgabecode: ${result.returnCode}`,
+    )
+
+    // Rückgabecode der erfolgreichen Ausleihe unabhängig vom Ladeergebnis erhalten
+    if (response.ok) {
+      lastRentalCode.value = response.result.returnCode
+      lastRentalSkateId.value = response.result.skateId
+    }
+
+    return response.ok
   }
 
   // Bestand erhöhen oder reduzieren und betroffene Anwendungsdaten aktualisieren
@@ -175,12 +211,28 @@ export function createRentalSystem() {
     )
   }
 
+  // Rückgabecode der letzten erfolgreichen Ausleihe in die Zwischenablage kopieren
+  async function copyRentalCode() {
+    if (!lastRentalCode.value) return
+
+    closeToast()
+
+    try {
+      await navigator.clipboard.writeText(lastRentalCode.value)
+      success.value = 'Rückgabecode kopiert!'
+    } catch {
+      error.value = 'Rückgabecode konnte nicht kopiert werden.'
+    }
+  }
+
   return {
-    skates, storageLocations, error, success,
+    skates, rentals, storageLocations, error, success,
+    lastRentalCode, lastRentalSkateId, selectedSkateId,
     selectedStorageLocation, selectingStorageLocation, requiredStorageCapacity,
     storageSelectionSkateId,
     beginStorageSelection, chooseStorageLocation, cancelStorageSelection, clearSelectedStorageLocation,
-    totalPairs, availablePairs, shelfCapacity,
-    closeToast, loadAll, addSkate, updateQuantity, updateStorageLocation,
+    totalPairs, availablePairs, rentedPairs, shelfCapacity,
+    closeToast, loadAll, addSkate, rentSkate, updateQuantity, updateStorageLocation,
+    copyRentalCode,
   }
 }

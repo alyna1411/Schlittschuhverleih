@@ -9,7 +9,11 @@ test('startet die Anwendung und zeigt die Bestandsansicht an', async ({ page }) 
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname
 
-    if (path === '/api/skates' || path === '/api/storage') {
+    if (
+      path === '/api/skates' ||
+      path === '/api/storage' ||
+      path === '/api/rentals'
+    ) {
       return route.fulfill({ json: [] })
     }
 
