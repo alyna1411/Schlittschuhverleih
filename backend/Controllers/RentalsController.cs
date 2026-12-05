@@ -53,4 +53,43 @@ public class RentalsController : ControllerBase
                 detail: ex.Message);
         }
     }
+
+    // Ausgeliehene Schlittschuhe anhand des Rückgabecodes zurückgeben
+    [HttpPost("return")]
+    public async Task<ActionResult<ReturnResponseDto>> Return(
+        ReturnSkateDto dto)
+    {
+        try
+        {
+            var result = await _rentalService.ReturnAsync(dto);
+
+            // Unbekannten oder bereits verwendeten Rückgabecode ablehnen
+            if (result is null)
+            {
+                return Problem(
+                    statusCode: StatusCodes.Status404NotFound,
+                    title: "Ausleihe nicht gefunden",
+                    detail: "Kein aktiver Ausleihvorgang mit diesem Rückgabecode gefunden.");
+            }
+
+            // Rückgabeinformationen einschließlich aktuellem Regalfach zurückgeben
+            return Ok(result);
+        }
+        // Ungültige Eingabedaten
+        catch (ArgumentException ex)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Ungültige Eingabedaten",
+                detail: ex.Message);
+        }
+        // Konflikt bei der Durchführung der Rückgabe
+        catch (InvalidOperationException ex)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Rückgabekonflikt",
+                detail: ex.Message);
+        }
+    }
 }

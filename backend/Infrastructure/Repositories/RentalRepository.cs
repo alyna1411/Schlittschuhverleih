@@ -25,6 +25,17 @@ public class RentalRepository : IRentalRepository
             .ToListAsync();
     }
 
+    // Aktive Ausleihe mit Schlittschuhbestand und Lagerort zur Änderung laden
+    public async Task<Rental?> GetByReturnCodeAsync(
+        string returnCode)
+    {
+        return await _db.Rentals
+            .Include(r => r.Skate)
+            .ThenInclude(s => s.StorageLocationEntity)
+            .FirstOrDefaultAsync(r =>
+                r.ReturnCode == returnCode);
+    }
+
     // Prüfen, ob ein Rückgabecode bereits verwendet wird
     public async Task<bool> ReturnCodeExistsAsync(
         string returnCode)
@@ -37,5 +48,11 @@ public class RentalRepository : IRentalRepository
     public async Task AddAsync(Rental rental)
     {
         await _db.Rentals.AddAsync(rental);
+    }
+
+    // Abgeschlossene Ausleihe zum Löschen vormerken
+    public void Remove(Rental rental)
+    {
+        _db.Rentals.Remove(rental);
     }
 }

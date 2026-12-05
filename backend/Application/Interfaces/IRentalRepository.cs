@@ -7,9 +7,15 @@ public interface IRentalRepository
     // Alle aktiven Ausleihen mit Schlittschuhdaten laden
     Task<List<Rental>> GetAllAsync();
 
+    // Aktive Ausleihe mit Schlittschuhbestand und Lagerort zur Änderung laden
+    Task<Rental?> GetByReturnCodeAsync(string returnCode);
+
     // Prüfen, ob ein Rückgabecode bereits existiert
     Task<bool> ReturnCodeExistsAsync(string returnCode);
 
     // Neue Ausleihe zur Speicherung vormerken
     Task AddAsync(Rental rental);
+
+    // Abgeschlossene Ausleihe zum Löschen vormerken
+    void Remove(Rental rental);
 }

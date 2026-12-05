@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using backend.Application.DTOs.Rentals;
 using backend.Application.Interfaces;
 using backend.Domain.Entities;
@@ -83,6 +84,81 @@ public class RentalService
 
         // Ausleihdaten einschließlich Rückgabecode zurückgeben
         return ToResponseDto(rental);
+    }
+
+    // Ausgeliehene Schlittschuhe anhand des Rückgabecodes zurückgeben
+    public async Task<ReturnResponseDto?> ReturnAsync(ReturnSkateDto dto)
+    {
+        // Rückgabecode vereinheitlichen
+        string returnCode = dto.ReturnCode?.Trim().ToUpperInvariant()
+            ?? string.Empty;
+
+        // Vollständigkeit und Format des Rückgabecodes überprüfen
+        if (string.IsNullOrEmpty(returnCode))
+        {
+            throw new ArgumentException(
+                "Der Rückgabecode ist erforderlich.");
+        }
+
+        if (!Regex.IsMatch(returnCode, @"\A[A-Z0-9]{4}-[A-Z0-9]{4}\z"))
+        {
+            throw new ArgumentException(
+                "Der Rückgabecode muss dem Format XXXX-XXXX entsprechen.");
+        }
+
+        // Transaktion für Rückgabe und Bestandsänderung starten
+        await using var transaction =
+            await _unitOfWork.BeginTransactionAsync();
+
+        // Aktive Ausleihe inklusive Schlittschuhbestand und Lagerort laden
+        var rental =
+            await _rentalRepository.GetByReturnCodeAsync(returnCode);
+
+        // Nicht vorhandenen oder bereits verwendeten Rückgabecode melden
+        if (rental is null)
+            return null;
+
+        var skate = rental.Skate;
+
+        // Rückgabe bei ungültigem verfügbarem Bestand verhindern
+        if (skate.AvailableQuantity < 0)
+        {
+            throw new InvalidOperationException(
+                "Die Rückgabe ist aufgrund eines ungültigen Bestandszustands nicht möglich.");
+        }
+
+        // Überschreitung des Gesamtbestands durch die Rückgabe verhindern
+        if (skate.AvailableQuantity >= skate.TotalQuantity)
+        {
+            throw new InvalidOperationException(
+                "Die Rückgabe ist nicht möglich, da der Bestand bereits vollständig verfügbar ist.");
+        }
+
+        // Rückgabeinformationen mit aktuellem Lagerort zusammenstellen
+        var response = new ReturnResponseDto
+        {
+            SkateId = skate.Id,
+            Type = skate.Type,
+            Category = skate.Category,
+            Color = skate.Color,
+            Size = skate.Size,
+            StorageLocation = skate.StorageLocationEntity.Code
+        };
+
+        // Verfügbaren Bestand um ein zurückgegebenes Paar erhöhen
+        skate.AvailableQuantity++;
+
+        // Abgeschlossene Ausleihe entfernen
+        _rentalRepository.Remove(rental);
+
+        // Rückgabe und Bestandsänderung gemeinsam speichern
+        await _unitOfWork.SaveChangesAsync();
+
+        // Transaktion nach erfolgreicher Rückgabe abschließen
+        await transaction.CommitAsync();
+
+        // Rückgabeinformationen für die Benutzeroberfläche zurückgeben
+        return response;
     }
 
     // Rückgabecode erzeugen und auf Eindeutigkeit prüfen
