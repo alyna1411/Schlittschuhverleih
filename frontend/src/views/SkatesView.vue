@@ -110,6 +110,18 @@ async function rentSkate(id) {
   }
 }
 
+// Ausleihbeleg nach erfolgreicher Ausleihe drucken
+function printReceipt() {
+  if (
+    isSubmitting.value ||
+    !rentalDialog.value?.open ||
+    !system.lastRentalCode.value ||
+    !selectedRentalSkate.value
+  ) return
+
+  window.print()
+}
+
 // Ausleihdialog schließen, sofern keine Anfrage läuft
 function closeRentalForm() {
   if (isSubmitting.value) return
@@ -241,6 +253,7 @@ function showInventory() {
       @rent-skate="rentSkate"
       @cancel="closeRentalForm"
       @copy-code="system.copyRentalCode"
+      @print-receipt="printReceipt"
       @close="closeRentalForm"
     />
 

@@ -63,7 +63,7 @@ test('Navbar wechselt zwischen den drei Ansichten und bleibt beim Scrollen sicht
   })
 
   const ausleiheButton = navbar.getByRole('button', {
-    name: 'Ausleihe',
+    name: 'Ausleihe & Rückgabe',
     exact: true,
   })
 
@@ -115,6 +115,22 @@ test('Navbar wechselt zwischen den drei Ansichten und bleibt beim Scrollen sicht
   await expect(page.locator('#ausleihen')).toBeVisible()
   await expect(page.locator('#rental-search')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Ausleihe suchen' })).toBeVisible()
+
+  // Rückgabeformular innerhalb der Ausleihübersicht anzeigen
+  await expect(
+    page.getByRole('heading', {
+      name: 'Schlittschuhe zurückgeben',
+    })
+  ).toBeVisible()
+
+  await expect(page.locator('#return-code')).toBeVisible()
+
+  await expect(
+    page.getByRole('button', {
+      name: 'Zurückgeben',
+      exact: true,
+    })
+  ).toBeDisabled()
 
   await expect(page.locator('#ausleihen')).toContainText(
     'Aktuell sind keine Schlittschuhe ausgeliehen.'

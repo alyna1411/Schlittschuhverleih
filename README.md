@@ -24,7 +24,7 @@ Trennung der Verantwortlichkeiten.
 - Validierung fachlicher Geschäftsregeln
 
 
-### Ausleihe und Rückgabe (teilweise implementiert)
+### Ausleihe und Rückgabe
 
 - Ausleihe verfügbarer Schlittschuhe
 - Generierung eindeutiger Rückgabecodes
@@ -96,7 +96,9 @@ Schlittschuhverleih/
 │   │   ├── DTOs/
 │   │   │   ├── Rentals/
 │   │   │   │   ├── CreateRentalDto.cs
-│   │   │   │   └── RentalResponseDto.cs
+│   │   │   │   ├── RentalResponseDto.cs
+│   │   │   │   ├── ReturnResponseDto.cs
+│   │   │   │   └── ReturnSkateDto.cs
 │   │   │   ├── Skates/
 │   │   │   │   ├── CreateSkateDto.cs
 │   │   │   │   ├── SkateResponseDto.cs
@@ -161,7 +163,9 @@ Schlittschuhverleih/
 │   │   ├── features/
 │   │   │   ├── rentals/
 │   │   │   │   ├── RentalForm.vue
-│   │   │   │   └── RentalList.vue
+│   │   │   │   ├── RentalList.vue
+│   │   │   │   ├── ReturnForm.vue
+│   │   │   │   └── ReturnSuccessModal.vue
 │   │   │   ├── skates/
 │   │   │   │   ├── SkateForm.vue
 │   │   │   │   └── SkateList.vue

@@ -12,3 +12,11 @@ export function createRental(data) {
     body: JSON.stringify(data),
   })
 }
+
+// Schlittschuhe anhand des Rückgabecodes zurückgeben
+export function returnSkate(data) {
+  return apiRequest('/rentals/return', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}

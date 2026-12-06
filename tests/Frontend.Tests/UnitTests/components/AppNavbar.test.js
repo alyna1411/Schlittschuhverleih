@@ -8,7 +8,7 @@ enableAutoUnmount(afterEach)
 // Zuordnung der Navigationsbereiche zu ihren Beschriftungen
 const sections = [
   ['bestand', 'Schlittschuhbestand'],
-  ['ausleihe', 'Ausleihe'],
+  ['ausleihe', 'Ausleihe & Rückgabe'],
   ['regale', 'Regalübersicht'],
 ]
 
@@ -105,7 +105,7 @@ describe('AppNavbar', () => {
       'Schlittschuhbestand'
     )
 
-    const rentalButton = getNavButton(wrapper, 'Ausleihe')
+    const rentalButton = getNavButton(wrapper, 'Ausleihe & Rückgabe')
     const storageButton = getNavButton(wrapper, 'Regalübersicht')
 
     // Initialen Navigationszustand überprüfen

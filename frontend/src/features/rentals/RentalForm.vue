@@ -20,6 +20,7 @@ const emit = defineEmits([
   'rent-skate',
   'cancel',
   'copy-code',
+  'print-receipt',
   'close',
 ])
 
@@ -96,11 +97,49 @@ function submitForm() {
 
       <button
         type="button"
+        class="btn btn-secondary btn-full"
+        @click="emit('print-receipt')"
+      >
+        <span aria-hidden="true">🖨</span>
+        Beleg drucken
+      </button>
+
+      <button
+        type="button"
         class="btn btn-primary btn-full"
         @click="emit('close')"
       >
         Verstanden
       </button>
     </div>
+
+    <!-- Ausleihbeleg ausschließlich für die Druckausgabe bereitstellen -->
+    <Teleport to="body">
+      <article v-if="returnCode" class="rental-print-receipt">
+        <h1>Schlittschuhverleih</h1>
+        <h2>Ausleihbeleg</h2>
+
+        <div class="receipt-skate-details">
+          <p>Bestand: #{{ skate.id }}</p>
+          <p>Typ: {{ skate.type }}</p>
+          <p>Kategorie: {{ skate.category }}</p>
+          <p>Farbe: {{ skate.color }}</p>
+          <p>Größe: {{ skate.size }}</p>
+        </div>
+
+        <div class="receipt-return-code">
+          <span>Rückgabecode</span>
+          <strong>{{ returnCode }}</strong>
+        </div>
+
+        <p class="receipt-note">
+          Bitte diesen Beleg bei der Rückgabe der Schlittschuhe vorzeigen.
+        </p>
+
+        <p class="receipt-note">
+          Vielen Dank für Ihren Besuch!
+        </p>
+      </article>
+    </Teleport>
   </div>
 </template>

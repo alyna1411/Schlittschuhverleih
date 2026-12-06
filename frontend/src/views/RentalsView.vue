@@ -1,9 +1,16 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import RentalList from '../features/rentals/RentalList.vue'
+import ReturnForm from '../features/rentals/ReturnForm.vue'
+import ReturnSuccessModal from '../features/rentals/ReturnSuccessModal.vue'
 import { useRentalSystem } from '../composables/useRentalSystem'
 
 const system = useRentalSystem()
+
+// Formular, Rückgabedialog und laufende Rückgabe verwalten
+const returnForm = ref(null)
+const returnSuccessModal = ref(null)
+const isSubmitting = ref(false)
 
 // Suchzustand für aktive Ausleihen verwalten
 const rentalSearch = ref('')
@@ -39,56 +46,109 @@ function filterInput(event) {
 function resetSearch() {
   rentalSearch.value = ''
 }
+
+// Rückgabe durchführen und mehrfache Anfragen verhindern
+async function returnRental(code) {
+  if (isSubmitting.value || system.completedReturn.value) return
+
+  isSubmitting.value = true
+
+  try {
+    const returned = await system.returnRental(code)
+
+    // Formular nur nach erfolgreicher Rückgabe zurücksetzen
+    if (returned) {
+      returnForm.value?.resetForm()
+
+      // Aktualisierte Rückgabeinformationen vor dem Öffnen darstellen
+      await nextTick()
+
+      returnSuccessModal.value?.open()
+    }
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+// Rückgabebestätigung abschließen und nächste Eingabe vorbereiten
+async function closeReturnConfirmation() {
+  system.closeCompletedReturn()
+
+  await nextTick()
+
+  returnForm.value?.focusInput()
+}
 </script>
 
 <template>
   <header class="page-header">
-    <h1>Ausleihe</h1>
-    <p>Aktive Ausleihen und zugehörige Rückgabecodes einsehen</p>
+    <h1>Ausleihe &amp; Rückgabe</h1>
+    <p>Aktive Ausleihen einsehen und Schlittschuhe zurückgeben</p>
   </header>
 
-  <!-- Aktive Ausleihen nach Ausleih-ID oder Bestands-ID suchen -->
-  <section class="panel">
-    <div class="panel-header">
-      <h2>Ausleihe suchen</h2>
-    </div>
+  <div class="rental-content-grid">
+    <!-- Schlittschuhe anhand eines gültigen Rückgabecodes zurückgeben -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Schlittschuhe zurückgeben</h2>
+      </div>
 
-    <div class="panel-body">
-      <label class="search-label" for="rental-search">
-        Ausleih-ID oder Bestands-ID
-      </label>
+      <div class="panel-body">
+        <p class="panel-description">
+          Gib den Rückgabecode des ausgeliehenen Schlittschuhpaars ein.
+        </p>
 
-      <input
-        id="rental-search"
-        :value="rentalSearch"
-        @input="filterInput"
-        class="rental-search-input"
-        type="text"
-        inputmode="numeric"
-        pattern="[0-9]*"
-        autocomplete="off"
-        placeholder="z. B. 12"
-      />
+        <ReturnForm
+          ref="returnForm"
+          :is-submitting="isSubmitting"
+          @return-rental="returnRental"
+        />
+      </div>
+    </section>
 
-      <p class="panel-description">
-        Die aktive Ausleihtabelle wird direkt gefiltert.
-      </p>
+    <!-- Aktive Ausleihen nach Ausleih-ID oder Bestands-ID suchen -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Ausleihe suchen</h2>
+      </div>
 
-      <p class="search-result-count" aria-live="polite">
-        {{ filteredRentals.length }} von {{ system.rentals.value.length }}
-        aktiven Ausleihen
-      </p>
+      <div class="panel-body">
+        <label class="search-label" for="rental-search">
+          Ausleih-ID oder Bestands-ID
+        </label>
 
-      <button
-        type="button"
-        class="btn btn-secondary"
-        :disabled="!isFiltered"
-        @click="resetSearch"
-      >
-        Zurücksetzen
-      </button>
-    </div>
-  </section>
+        <input
+          id="rental-search"
+          :value="rentalSearch"
+          @input="filterInput"
+          class="rental-search-input"
+          type="text"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          autocomplete="off"
+          placeholder="z. B. 12"
+        />
+
+        <p class="panel-description">
+          Die aktive Ausleihtabelle wird direkt gefiltert.
+        </p>
+
+        <p class="search-result-count" aria-live="polite">
+          {{ filteredRentals.length }} von {{ system.rentals.value.length }}
+          aktiven Ausleihen
+        </p>
+
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="!isFiltered"
+          @click="resetSearch"
+        >
+          Zurücksetzen
+        </button>
+      </div>
+    </section>
+  </div>
 
   <!-- Gefilterte Ausleihen in der Ausleihtabelle darstellen -->
   <section id="ausleihen" class="panel">
@@ -103,4 +163,12 @@ function resetSearch() {
       />
     </div>
   </section>
+
+  <!-- Erfolgreiche Rückgabe mit aktuellem Regalfach bestätigen -->
+  <ReturnSuccessModal
+    ref="returnSuccessModal"
+    :details="system.completedReturn.value"
+    :error="system.error.value"
+    @close="closeReturnConfirmation"
+  />
 </template>

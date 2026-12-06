@@ -33,7 +33,7 @@ const emit = defineEmits(['select-section'])
         Schlittschuhbestand
       </button>
 
-      <!-- Navigation zur Ausleihübersicht -->
+      <!-- Navigation zur Ausleihübersicht und Rückgabe -->
       <button
         type="button"
         class="nav-link"
@@ -42,7 +42,7 @@ const emit = defineEmits(['select-section'])
         @click="emit('select-section', 'ausleihe')"
       >
         <span aria-hidden="true">🔄</span>
-        Ausleihe
+        Ausleihe &amp; Rückgabe
       </button>
 
       <!-- Navigation zur Regalübersicht -->

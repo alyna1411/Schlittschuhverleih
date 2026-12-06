@@ -369,6 +369,174 @@ public class RentalServiceTests
         Assert.Equal(existingRental.ReturnCode, saved.ReturnCode);
     }
 
+    // Schlittschuh zurückgeben und aktuelle Rückgabeinformationen überprüfen
+    [Fact]
+    public async Task ReturnAsync_ShouldRestoreAvailability()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int skateId = await PrepareRentalTestAsync(database, 3);
+
+        var service = TestServiceFactory.CreateRentalService(
+            database.Context);
+
+        // Einen von zwei aktiven Ausleihvorgängen auswählen
+        var rental = await database.Context.Rentals
+            .AsNoTracking()
+            .FirstAsync(r => r.ReturnCode == "AAAA-AAA2");
+
+        // Rückgabe mit Kleinbuchstaben durchführen
+        var result = await service.ReturnAsync(new ReturnSkateDto
+        {
+            ReturnCode = rental.ReturnCode.ToLowerInvariant()
+        });
+
+        // Vollständige Rückgabeinformationen überprüfen
+        Assert.NotNull(result);
+        Assert.Equal(skateId, result.SkateId);
+        Assert.Equal("Eiskunstlauf", result.Type);
+        Assert.Equal("Damen", result.Category);
+        Assert.Equal("Weiß", result.Color);
+        Assert.Equal(38, result.Size);
+        Assert.Equal("A1.1", result.StorageLocation);
+
+        database.Context.ChangeTracker.Clear();
+
+        // Verfügbarkeit erhöhen und reservierte Lagerkapazität erhalten
+        await AssertRentalStateAsync(database, skateId, 4);
+
+        // Ausschließlich die zurückgegebene Ausleihe entfernen
+        var remainingRental = await database.Context.Rentals
+            .AsNoTracking()
+            .SingleAsync();
+
+        Assert.Equal("AAAA-AAA3", remainingRental.ReturnCode);
+    }
+
+    // Bereits verwendeten Rückgabecode nicht erneut akzeptieren
+    [Fact]
+    public async Task ReturnAsync_ShouldRejectRepeatedReturn()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int skateId = await PrepareRentalTestAsync(database, 4);
+
+        var service = TestServiceFactory.CreateRentalService(
+            database.Context);
+
+        var dto = new ReturnSkateDto
+        {
+            ReturnCode = "AAAA-AAA2"
+        };
+
+        // Erste Rückgabe erfolgreich durchführen
+        var result = await service.ReturnAsync(dto);
+
+        Assert.NotNull(result);
+
+        // Erneute Rückgabe mit demselben Code ablehnen
+        var repeatedResult = await service.ReturnAsync(dto);
+
+        Assert.Null(repeatedResult);
+
+        database.Context.ChangeTracker.Clear();
+
+        // Bestand darf durch die zweite Rückgabe nicht verändert werden
+        await AssertRentalStateAsync(database, skateId, 5);
+    }
+
+    // Rückgabe bei bereits vollständig verfügbarem Bestand verhindern
+    [Fact]
+    public async Task ReturnAsync_ShouldRejectInvalidStockState()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int skateId = await PrepareRentalTestAsync(database, 5);
+
+        var service = TestServiceFactory.CreateRentalService(
+            database.Context);
+
+        // Inkonsistenten Datenbankzustand mit aktiver Ausleihe erzeugen
+        database.Context.Rentals.Add(new Rental
+        {
+            SkateId = skateId,
+            RentedAt = DateTime.UtcNow,
+            ReturnCode = "AAAA-AAA2"
+        });
+
+        await database.Context.SaveChangesAsync();
+
+        database.Context.ChangeTracker.Clear();
+
+        // Rückgabe trotz bereits vollständig verfügbarem Bestand versuchen
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.ReturnAsync(new ReturnSkateDto
+            {
+                ReturnCode = "AAAA-AAA2"
+            }));
+
+        Assert.Equal(
+            "Die Rückgabe ist nicht möglich, da der Bestand bereits vollständig verfügbar ist.",
+            exception.Message);
+
+        database.Context.ChangeTracker.Clear();
+
+        // Bestand und aktive Ausleihe müssen unverändert bleiben
+        var skate = await database.Context.Skates
+            .AsNoTracking()
+            .SingleAsync(s => s.Id == skateId);
+
+        Assert.Equal(5, skate.TotalQuantity);
+        Assert.Equal(5, skate.AvailableQuantity);
+
+        var rental = await database.Context.Rentals
+            .AsNoTracking()
+            .SingleAsync();
+
+        Assert.Equal("AAAA-AAA2", rental.ReturnCode);
+    }
+
+    // Fehlgeschlagene Rückgabe vollständig zurückrollen
+    [Fact]
+    public async Task ReturnAsync_ShouldRollbackOnSaveFailure()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int skateId = await PrepareRentalTestAsync(database, 4);
+
+        var service = TestServiceFactory.CreateRentalService(
+            database.Context);
+
+        // Datenbankfehler beim Entfernen einer Ausleihe erzwingen
+        await database.Context.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TRIGGER RejectRentalDelete
+            BEFORE DELETE ON Rentals
+            BEGIN
+                SELECT RAISE(ABORT, 'Testfehler bei der Rückgabe');
+            END;
+            """);
+
+        // Rückgabe muss aufgrund des Datenbankfehlers fehlschlagen
+        await Assert.ThrowsAsync<DbUpdateException>(() =>
+            service.ReturnAsync(new ReturnSkateDto
+            {
+                ReturnCode = "AAAA-AAA2"
+            }));
+
+        // Nicht gespeicherte Änderungen aus dem ChangeTracker entfernen
+        database.Context.ChangeTracker.Clear();
+
+        // Bestand und aktive Ausleihe müssen unverändert bleiben
+        await AssertRentalStateAsync(database, skateId, 4);
+
+        var rental = await database.Context.Rentals
+            .AsNoTracking()
+            .SingleAsync();
+
+        Assert.Equal("AAAA-AAA2", rental.ReturnCode);
+    }
+
     // Gemeinsame Testdaten für Ausleihvorgänge vorbereiten
     private static async Task<int> PrepareRentalTestAsync(
         TestDatabase database,

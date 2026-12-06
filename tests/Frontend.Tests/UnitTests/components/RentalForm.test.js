@@ -281,6 +281,48 @@ describe('RentalForm', () => {
       .toBe(returnCode)
   })
 
+    // Druckaktion und Informationen des Ausleihbelegs überprüfen
+  it('meldet das Drucken eines Ausleihbelegs', async () => {
+    const wrapper = mount(RentalForm, {
+      props: { skate },
+    })
+
+    // Vor erfolgreicher Ausleihe keinen Druckbeleg bereitstellen
+    expect(document.body.querySelector('.rental-print-receipt'))
+      .toBeNull()
+
+    expect(wrapper.text()).not.toContain('Beleg drucken')
+
+    await wrapper.setProps({ returnCode })
+
+    const printButton = wrapper.findAll('.rental-success button')
+      .find(button => button.text().includes('Beleg drucken'))
+
+    expect(printButton).toBeDefined()
+
+    // Druckbeleg wird über Teleport direkt im Body bereitgestellt
+    const receipt = document.body.querySelector('.rental-print-receipt')
+
+    expect(receipt).not.toBeNull()
+    expect(receipt.textContent).toContain('Ausleihbeleg')
+    expect(receipt.textContent).toContain('Bestand: #6')
+    expect(receipt.textContent).toContain('Typ: Eishockey')
+    expect(receipt.textContent).toContain('Kategorie: Damen')
+    expect(receipt.textContent).toContain('Farbe: Rot')
+    expect(receipt.textContent).toContain('Größe: 32')
+    expect(receipt.textContent).toContain(returnCode)
+
+    // Druckaktion an die übergeordnete View weitergeben
+    await printButton.trigger('click')
+
+    expect(wrapper.emitted('print-receipt')).toEqual([[]])
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.emitted('rent-skate')).toBeUndefined()
+
+    // Rückgabecode nach der Druckaktion weiterhin anzeigen
+    expect(wrapper.get('.return-code').text()).toBe(returnCode)
+  })
+
   // Schließen der Erfolgsanzeige an die View melden
   it('meldet das Schließen der Erfolgsanzeige', async () => {
     const wrapper = mount(RentalForm, {

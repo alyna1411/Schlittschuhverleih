@@ -4,6 +4,8 @@ import { createRequire } from 'node:module'
 const require = createRequire(process.cwd() + '/package.json')
 const { test, expect } = require('@playwright/test')
 
+// TEST #1
+
 test('Schlittschuhe mit Regalfachauswahl erfassen und Bestandsmengen ändern', async ({ page }) => {
   let skates = []
   let nextId = 1
@@ -514,6 +516,8 @@ test('Schlittschuhe mit Regalfachauswahl erfassen und Bestandsmengen ändern', a
   await expect(page.locator('.toast-error')).toHaveCount(0)
 })
 
+// TEST #2
+
 test('Schlittschuhbestände unter Berücksichtigung der Lagerkapazität verschieben', async ({ page }) => {
   // Vorhandene Bestände für erfolgreiche und abgelehnte Lagerortwechsel
   const skates = [
@@ -958,7 +962,9 @@ test('Schlittschuhbestände unter Berücksichtigung der Lagerkapazität verschie
   expect(storageRequests).toBe(2)
 })
 
-test('Schlittschuhe ausleihen und aktive Ausleihen sowie Lagerkapazität prüfen', async ({ page }) => {
+// TEST #3
+
+test('Schlittschuhe ausleihen und zurückgeben sowie Bestand und Lagerkapazität prüfen', async ({ page }) => {
   // Vorhandenen Schlittschuhbestand für den Ausleihvorgang vorbereiten
   const skate = {
     id: 1,
@@ -973,7 +979,9 @@ test('Schlittschuhe ausleihen und aktive Ausleihen sowie Lagerkapazität prüfen
 
   const rentals = []
   const returnCode = 'ABCD-EFGH'
+
   let rentalRequests = 0
+  let returnRequests = 0
 
   // Testdaten für alle 27 Regalfächer erzeugen
   const allSlots = ['A', 'B', 'C'].flatMap(shelf =>
@@ -1048,6 +1056,39 @@ test('Schlittschuhe ausleihen und aktive Ausleihen sowie Lagerkapazität prüfen
       return json(rental, 201)
     }
 
+    // Rückgabe durchführen und aktuelle Rückgabeinformationen liefern
+    if (path === '/api/rentals/return' && method === 'POST') {
+      returnRequests++
+
+      const data = request.postDataJSON()
+
+      const rentalIndex = rentals.findIndex(
+        rental => rental.returnCode === data.returnCode
+      )
+
+      // Unbekannte oder bereits verwendete Rückgabecodes ablehnen
+      if (rentalIndex === -1) {
+        return json({
+          title: 'Ausleihe nicht gefunden',
+          detail: 'Kein aktiver Ausleihvorgang mit diesem Rückgabecode gefunden.',
+          status: 404,
+        }, 404)
+      }
+
+      // Verfügbarkeit wiederherstellen und aktive Ausleihe entfernen
+      skate.availableQuantity++
+      rentals.splice(rentalIndex, 1)
+
+      return json({
+        skateId: skate.id,
+        type: skate.type,
+        category: skate.category,
+        color: skate.color,
+        size: skate.size,
+        storageLocation: skate.storageLocation,
+      })
+    }
+
     return route.fulfill({
       status: 404,
       body: 'Nicht gefunden',
@@ -1064,10 +1105,44 @@ test('Schlittschuhe ausleihen und aktive Ausleihen sowie Lagerkapazität prüfen
   const stats = page.locator('.stat-card strong')
   const dialog = page.locator('.rental-dialog')
 
+  const bestandButton = navbar.getByRole('button', {
+    name: 'Schlittschuhbestand',
+    exact: true,
+  })
+
+  const ausleiheButton = navbar.getByRole('button', {
+    name: 'Ausleihe & Rückgabe',
+    exact: true,
+  })
+
+  const regaleButton = navbar.getByRole('button', {
+    name: 'Regalübersicht',
+    exact: true,
+  })
+
+  // Bestandskennzahlen gemeinsam überprüfen
+  async function expectInventory(available, rented) {
+    await expect(stats.nth(0)).toHaveText('2')
+    await expect(stats.nth(1)).toHaveText(String(available))
+    await expect(stats.nth(2)).toHaveText(String(rented))
+
+    await expect(row.locator('.availability'))
+      .toHaveText(String(available))
+  }
+
+  // Erfolgsmeldung bei Bedarf vor einem Navigationswechsel schließen
+  async function closeSuccessToast() {
+    const toast = page.locator('.toast-success')
+
+    if (await toast.isVisible()) {
+      await toast.getByRole('button', {
+        name: 'Benachrichtigung schließen',
+      }).click()
+    }
+  }
+
   await expect(row).toHaveCount(1)
-  await expect(stats.nth(0)).toHaveText('2')
-  await expect(stats.nth(1)).toHaveText('2')
-  await expect(stats.nth(2)).toHaveText('0')
+  await expectInventory(2, 0)
 
   // ==================================================
   // 1. AUSLEIHDIALOG ÖFFNEN
@@ -1088,7 +1163,6 @@ test('Schlittschuhe ausleihen und aktive Ausleihen sowie Lagerkapazität prüfen
   // 2. AUSLEIHE BESTÄTIGEN
   // ==================================================
 
-  // POST-Anfrage zur Überprüfung der übermittelten Daten erfassen
   const rentalRequest = page.waitForRequest(request =>
     new URL(request.url()).pathname === '/api/rentals' &&
     request.method() === 'POST'
@@ -1113,6 +1187,13 @@ test('Schlittschuhe ausleihen und aktive Ausleihen sowie Lagerkapazität prüfen
     })
   ).toBeVisible()
 
+  await expect(
+    dialog.getByRole('button', {
+      name: 'Beleg drucken',
+      exact: false,
+    })
+  ).toBeVisible()
+
   await dialog.getByRole('button', {
     name: 'Verstanden',
     exact: true,
@@ -1120,24 +1201,11 @@ test('Schlittschuhe ausleihen und aktive Ausleihen sowie Lagerkapazität prüfen
 
   await expect(dialog).not.toBeVisible()
 
-  // Aktualisierte Bestandskennzahlen überprüfen
-  await expect(stats.nth(0)).toHaveText('2')
-  await expect(stats.nth(1)).toHaveText('1')
-  await expect(stats.nth(2)).toHaveText('1')
-
-  await expect(row.locator('.availability')).toHaveText('1')
-
-  // Erfolgsmeldung vor dem Navigationswechsel schließen, sofern noch sichtbar
-  const toast = page.locator('.toast-success')
-
-  if (await toast.isVisible()) {
-    await toast.getByRole('button', {
-      name: 'Benachrichtigung schließen',
-    }).click()
-  }
+  await expectInventory(1, 1)
+  await closeSuccessToast()
 
   // ==================================================
-  // 3. AKTIVE AUSLEIHEN ANZEIGEN
+  // 3. AKTIVE AUSLEIHEN ANZEIGEN UND SUCHEN
   // ==================================================
 
   // Über die Kennzahl zur Ausleihübersicht wechseln
@@ -1147,12 +1215,8 @@ test('Schlittschuhe ausleihen und aktive Ausleihen sowie Lagerkapazität prüfen
 
   await expect(page).toHaveURL(/\/rentals$/)
 
-  await expect(
-    navbar.getByRole('button', {
-      name: 'Ausleihe',
-      exact: true,
-    })
-  ).toHaveAttribute('aria-current', 'page')
+  await expect(ausleiheButton)
+    .toHaveAttribute('aria-current', 'page')
 
   const rentalRows = page.locator('#ausleihen tbody tr')
   const search = page.locator('#rental-search')
@@ -1162,18 +1226,12 @@ test('Schlittschuhe ausleihen und aktive Ausleihen sowie Lagerkapazität prüfen
   await expect(rentalRows.first().locator('.return-code'))
     .toHaveText(returnCode)
 
-  // ==================================================
-  // 4. AUSLEIHEN SUCHEN
-  // ==================================================
-
   // Ausleihe anhand ihrer Ausleih-ID suchen
   await search.fill('11')
-
   await expect(rentalRows).toHaveCount(1)
 
   // Ausleihe anhand ihrer Bestands-ID suchen
   await search.fill('1')
-
   await expect(rentalRows).toHaveCount(1)
 
   // Nicht vorhandene ID suchen
@@ -1191,12 +1249,10 @@ test('Schlittschuhe ausleihen und aktive Ausleihen sowie Lagerkapazität prüfen
   await expect(rentalRows).toHaveCount(1)
 
   // ==================================================
-  // 5. RESERVIERTE LAGERKAPAZITÄT PRÜFEN
+  // 4. RESERVIERTE LAGERKAPAZITÄT PRÜFEN
   // ==================================================
 
-  await navbar.getByRole('button', {
-    name: /Regalübersicht/,
-  }).click()
+  await regaleButton.click()
 
   await expect(page).toHaveURL(/\/storage$/)
 
@@ -1214,29 +1270,138 @@ test('Schlittschuhe ausleihen und aktive Ausleihen sowie Lagerkapazität prüfen
   await expect(slot.locator('.storage-rented'))
     .toHaveText('davon 1 Paar(e) aktuell ausgeliehen')
 
-  // ==================================================
-  // 6. ERNEUTES LADEN DER ANWENDUNG
-  // ==================================================
-
-  // Bereits gespeicherte Testdaten erneut abrufen
+  // Aktive Ausleihe auch nach erneutem Laden erhalten
   await page.reload()
 
   await expect(slot.locator('.storage-rented'))
     .toHaveText('davon 1 Paar(e) aktuell ausgeliehen')
 
-  // Zum Schlittschuhbestand zurückkehren
-  await navbar.getByRole('button', {
-    name: /Schlittschuhbestand/,
+  // ==================================================
+  // 5. SCHLITTSCHUHE ZURÜCKGEBEN
+  // ==================================================
+
+  await ausleiheButton.click()
+
+  await expect(page).toHaveURL(/\/rentals$/)
+
+  await expect(rentalRows).toHaveCount(1)
+
+  const returnInput = page.locator('#return-code')
+
+  const returnButton = page.getByRole('button', {
+    name: 'Zurückgeben',
+    exact: true,
+  })
+
+  await expect(returnButton).toBeDisabled()
+
+  // Rückgabecode ohne Bindestrich und mit Kleinbuchstaben eingeben
+  await returnInput.fill('abcdefgh')
+
+  await expect(returnInput).toHaveValue(returnCode)
+  await expect(returnButton).toBeEnabled()
+
+  // POST-Anfrage zur Überprüfung des Rückgabecodes erfassen
+  const returnRequest = page.waitForRequest(request =>
+    new URL(request.url()).pathname === '/api/rentals/return' &&
+    request.method() === 'POST'
+  )
+
+  await returnButton.click()
+
+  expect((await returnRequest).postDataJSON()).toEqual({
+    returnCode,
+  })
+
+  // Rückgabebestätigung mit aktuellem Regalfach überprüfen
+  const returnDialog = page.locator('.return-success-dialog')
+
+  await expect(returnDialog).toBeVisible()
+
+  await expect(returnDialog)
+    .toContainText('Rückgabe erfolgreich!')
+
+  await expect(returnDialog.locator('.return-location-display strong'))
+    .toHaveText('A1.1')
+
+  await expect(returnDialog.locator('.return-skate-details'))
+    .toContainText('Bestand #1')
+
+  // Rückgabebestätigung schließen
+  await returnDialog.getByRole('button', {
+    name: 'Verstanden',
+    exact: true,
   }).click()
+
+  await expect(returnDialog).not.toBeVisible()
+
+  // Formular für die nächste Rückgabe vorbereiten
+  await expect(returnInput).toHaveValue('')
+  await expect(returnInput).toBeFocused()
+  await expect(returnButton).toBeDisabled()
+
+  // Abgeschlossene Ausleihe aus der Ausleihliste entfernen
+  await expect(rentalRows).toHaveCount(0)
+
+  await expect(page.locator('#ausleihen'))
+    .toContainText('Aktuell sind keine Schlittschuhe ausgeliehen.')
+
+  await expect(page.locator('.search-result-count'))
+    .toHaveText('0 von 0 aktiven Ausleihen')
+
+  await closeSuccessToast()
+
+  // ==================================================
+  // 6. BESTAND UND LAGERKAPAZITÄT NACH RÜCKGABE PRÜFEN
+  // ==================================================
+
+  await bestandButton.click()
 
   await expect(page).toHaveURL(/\/skates$/)
 
-  await expect(stats.nth(0)).toHaveText('2')
-  await expect(stats.nth(1)).toHaveText('1')
-  await expect(stats.nth(2)).toHaveText('1')
+  // Verfügbarer Bestand muss vollständig wiederhergestellt sein
+  await expectInventory(2, 0)
+
+  await regaleButton.click()
+
+  await expect(page).toHaveURL(/\/storage$/)
+
+  // Reservierte Lagerkapazität bleibt durch die Rückgabe unverändert
+  await expect(slot.locator('.storage-count'))
+    .toHaveText('2/10')
+
+  await expect(slot.locator('.storage-free'))
+    .toContainText('8 Slot(s) frei')
+
+  // Hinweis auf ausgeliehene Paare muss verschwunden sein
+  await expect(slot.locator('.storage-rented'))
+    .toHaveCount(0)
+
+  // ==================================================
+  // 7. ERNEUTES LADEN DER ANWENDUNG
+  // ==================================================
+
+  await page.reload()
+
+  await expect(slot.locator('.storage-count'))
+    .toHaveText('2/10')
+
+  await expect(slot.locator('.storage-rented'))
+    .toHaveCount(0)
+
+  await ausleiheButton.click()
+
+  await expect(page).toHaveURL(/\/rentals$/)
+  await expect(rentalRows).toHaveCount(0)
+
+  await bestandButton.click()
+
+  await expect(page).toHaveURL(/\/skates$/)
+  await expectInventory(2, 0)
 
   await expect(page.locator('.toast-error')).toHaveCount(0)
 
-  // Genau eine Ausleihe wurde durchgeführt
+  // Genau eine Ausleihe und eine Rückgabe wurden durchgeführt
   expect(rentalRequests).toBe(1)
+  expect(returnRequests).toBe(1)
 })

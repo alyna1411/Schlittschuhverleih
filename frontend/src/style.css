@@ -400,7 +400,8 @@ h1, h2, p {
 /* Einheitliches Erscheinungsbild der Eingabefelder */
 .form-group input,
 .form-group select,
-.rental-search-input {
+.rental-search-input,
+.return-form .return-input {
   min-width: 0;
   width: 100%;
 
@@ -1033,6 +1034,11 @@ select:focus {
   overflow-wrap: anywhere;
 }
 
+/* Ausleihbeleg außerhalb der Druckausgabe ausblenden */
+.rental-print-receipt {
+  display: none;
+}
+
 /* =========================================
    14. 
 ========================================= */
@@ -1249,6 +1255,105 @@ select:focus {
   font-size: 13px;
 }
 
+/* Rückgabeformular und Ausleihsuche */
+
+.rental-content-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  margin-bottom: 22px;
+  align-items: stretch;
+}
+
+.rental-content-grid > .panel {
+  margin: 0;
+  min-width: 0;
+}
+
+.return-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.return-label {
+  display: block;
+  font-weight: 600;
+}
+
+.return-form .return-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font-family: Consolas, monospace;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.return-form .return-input::placeholder {
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+.return-form .return-input:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* Rückgabebestätigung */
+
+.return-success-dialog {
+  width: 430px;
+}
+
+.return-success-dialog h2 {
+  color: #15803d;
+  margin: 0 0 16px;
+}
+
+.return-success-dialog p {
+  line-height: 1.5;
+}
+
+.return-location-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 18px 0;
+  padding: 20px;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  background: #eff6ff;
+  color: #1e40af;
+}
+
+.return-location-display span {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.return-location-display strong {
+  font-family: Consolas, monospace;
+  font-size: 36px;
+  line-height: 1.2;
+}
+
+.return-skate-details {
+  padding: 14px;
+  margin-bottom: 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.return-skate-details p {
+  margin: 6px 0 0;
+}
+
 /* =========================================
    16. RESPONSIVE DESIGN
 ========================================= */
@@ -1383,6 +1488,14 @@ select:focus {
   }
 }
 
+/* Rückgabeformular */
+
+@media (max-width: 700px) {
+  .rental-content-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Layout für kleine Smartphones */
 @media (max-width: 400px) {
   .brand-text {
@@ -1421,6 +1534,17 @@ select:focus {
   }
 }
 
+/* Rückgabeformular */
+@media (max-width: 400px) {
+  .return-form .return-input {
+    font-size: 20px;
+  }
+
+  .return-location-display strong {
+    font-size: 30px;
+  }
+}
+
 /* Animationen bei reduzierter Bewegung deaktivieren */
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -1435,5 +1559,102 @@ select:focus {
   .btn,
   .storage-progress-fill {
     transition: none;
+  }
+}
+
+/* =========================================
+   17. DRUCKAUSGABE
+========================================= */
+
+@media print {
+
+  /* Hintergrund und Mindestbreite für den Belegdruck zurücksetzen */
+  html:has(.rental-print-receipt),
+  body:has(.rental-print-receipt) {
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    background: white;
+    color: black;
+  }
+
+  /* Ausschließlich den Ausleihbeleg drucken */
+  body:has(.rental-print-receipt) > :not(.rental-print-receipt) {
+    display: none !important;
+  }
+
+  /* Dialoghintergrund in der Druckausgabe ausblenden */
+  body:has(.rental-print-receipt) dialog::backdrop {
+    display: none;
+  }
+
+  /* Kompaktes und tintensparendes Beleglayout */
+  .rental-print-receipt {
+    display: block;
+    width: 75mm;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 5mm;
+
+    background: white;
+    color: black;
+
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 11pt;
+    line-height: 1.5;
+
+    break-inside: avoid;
+  }
+
+  /* Überschriften des Ausleihbelegs */
+  .rental-print-receipt h1 {
+    margin: 0 0 4mm;
+    font-size: 16pt;
+    text-align: center;
+  }
+
+  .rental-print-receipt h2 {
+    margin: 0 0 5mm;
+    font-size: 13pt;
+    text-align: center;
+  }
+
+  /* Modellinformationen des ausgeliehenen Schlittschuhpaars */
+  .receipt-skate-details {
+    padding: 4mm 0;
+    border-top: 1px solid black;
+    border-bottom: 1px solid black;
+  }
+
+  .receipt-skate-details p {
+    margin: 2mm 0;
+  }
+
+  /* Rückgabecode besonders deutlich hervorheben */
+  .receipt-return-code {
+    padding: 5mm 0;
+    text-align: center;
+    border-bottom: 1px solid black;
+  }
+
+  .receipt-return-code span {
+    display: block;
+    margin-bottom: 2mm;
+    font-weight: 600;
+  }
+
+  .receipt-return-code strong {
+    display: block;
+    font-family: Consolas, monospace;
+    font-size: 21pt;
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+
+  /* Hinweise für den Kunden */
+  .receipt-note {
+    margin: 4mm 0 0;
+    font-size: 9pt;
+    text-align: center;
   }
 }

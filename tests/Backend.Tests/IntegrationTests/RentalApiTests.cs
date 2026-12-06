@@ -4,6 +4,8 @@ using System.Text;
 using backend.Application.DTOs.Rentals;
 using backend.Application.DTOs.Skates;
 using Microsoft.AspNetCore.Mvc;
+using backend.Infrastructure.Persistence;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Backend.Tests.IntegrationTests;
@@ -327,6 +329,198 @@ public class RentalApiTests
         Assert.Equal(created.Id, saved.Id);
         Assert.Equal(skate.Id, saved.SkateId);
         Assert.Equal(created.ReturnCode, saved.ReturnCode);
+    }
+
+    // Erfolgreiche Rückgabe und anschließende doppelte Rückgabe überprüfen
+    [Fact]
+    public async Task Return_ShouldRestoreAvailabilityAndRejectRepeatedReturn()
+    {
+        // Arrange
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var skate = await CreateTestSkateAsync(client);
+
+        var rentalResponse = await client.PostAsJsonAsync(
+            "/api/rentals",
+            new CreateRentalDto
+            {
+                SkateId = skate.Id
+            });
+
+        Assert.Equal(HttpStatusCode.Created, rentalResponse.StatusCode);
+
+        var rental = await rentalResponse.Content
+            .ReadFromJsonAsync<RentalResponseDto>();
+
+        Assert.NotNull(rental);
+
+        var dto = new ReturnSkateDto
+        {
+            ReturnCode = rental.ReturnCode.ToLowerInvariant()
+        };
+
+        // Act
+        var response = await client.PostAsJsonAsync(
+            "/api/rentals/return", dto);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var returned = await response.Content
+            .ReadFromJsonAsync<ReturnResponseDto>();
+
+        Assert.NotNull(returned);
+        Assert.Equal(skate.Id, returned.SkateId);
+        Assert.Equal(skate.Type, returned.Type);
+        Assert.Equal(skate.Category, returned.Category);
+        Assert.Equal(skate.Color, returned.Color);
+        Assert.Equal(skate.Size, returned.Size);
+        Assert.Equal(skate.StorageLocation, returned.StorageLocation);
+
+        // Wiederhergestellte Verfügbarkeit und entfernte Ausleihe überprüfen
+        await AssertSkateStateAsync(
+            client, skate, skate.AvailableQuantity);
+
+        await AssertNoRentalsAsync(client);
+
+        // Erneute Rückgabe mit demselben Code ablehnen
+        var repeatedResponse = await client.PostAsJsonAsync(
+            "/api/rentals/return", dto);
+
+        Assert.Equal(HttpStatusCode.NotFound, repeatedResponse.StatusCode);
+
+        var problem = await repeatedResponse.Content
+            .ReadFromJsonAsync<ProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(404, problem.Status);
+        Assert.Equal("Ausleihe nicht gefunden", problem.Title);
+        Assert.Equal(
+            "Kein aktiver Ausleihvorgang mit diesem Rückgabecode gefunden.",
+            problem.Detail);
+
+        // Keine zusätzliche Bestandsänderung durch doppelte Rückgabe
+        await AssertSkateStateAsync(
+            client, skate, skate.AvailableQuantity);
+
+        await AssertNoRentalsAsync(client);
+    }
+
+    // Ungültiges Rückgabecodeformat mittels DTO-Validierung ablehnen
+    [Fact]
+    public async Task Return_ShouldRejectInvalidDto()
+    {
+        // Arrange
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var skate = await CreateTestSkateAsync(client);
+
+        var dto = new ReturnSkateDto
+        {
+            ReturnCode = "ABC"
+        };
+
+        // Act
+        var response = await client.PostAsJsonAsync(
+            "/api/rentals/return", dto);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var problem = await response.Content
+            .ReadFromJsonAsync<ValidationProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(400, problem.Status);
+        Assert.Contains("ReturnCode", problem.Errors.Keys);
+
+        // Ungültige Rückgabe darf keine Daten verändern
+        await AssertSkateStateAsync(
+            client, skate, skate.AvailableQuantity);
+
+        await AssertNoRentalsAsync(client);
+    }
+
+    // Ungültigen Bestandszustand als Rückgabekonflikt melden
+    [Fact]
+    public async Task Return_ShouldRejectInvalidStockState()
+    {
+        // Arrange
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var skate = await CreateTestSkateAsync(client);
+
+        var rentalResponse = await client.PostAsJsonAsync(
+            "/api/rentals",
+            new CreateRentalDto
+            {
+                SkateId = skate.Id
+            });
+
+        Assert.Equal(HttpStatusCode.Created, rentalResponse.StatusCode);
+
+        var rental = await rentalResponse.Content
+            .ReadFromJsonAsync<RentalResponseDto>();
+
+        Assert.NotNull(rental);
+
+        // Inkonsistenten Bestandszustand in der Testdatenbank erzeugen
+        using (var scope = factory.Services.CreateScope())
+        {
+            var database = scope.ServiceProvider
+                .GetRequiredService<SkateDbContext>();
+
+            var storedSkate = await database.Skates.FindAsync(skate.Id);
+
+            Assert.NotNull(storedSkate);
+
+            storedSkate.AvailableQuantity = storedSkate.TotalQuantity;
+
+            await database.SaveChangesAsync();
+        }
+
+        // Act
+        var response = await client.PostAsJsonAsync(
+            "/api/rentals/return",
+            new ReturnSkateDto
+            {
+                ReturnCode = rental.ReturnCode
+            });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+
+        var problem = await response.Content
+            .ReadFromJsonAsync<ProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(409, problem.Status);
+        Assert.Equal("Rückgabekonflikt", problem.Title);
+        Assert.Equal(
+            "Die Rückgabe ist nicht möglich, da der Bestand bereits vollständig verfügbar ist.",
+            problem.Detail);
+
+        // Bestand darf den Gesamtbestand nicht überschreiten
+        await AssertSkateStateAsync(
+            client, skate, skate.TotalQuantity);
+
+        // Aktive Ausleihe muss trotz fehlgeschlagener Rückgabe erhalten bleiben
+        var rentalsResponse = await client.GetAsync("/api/rentals");
+
+        Assert.Equal(HttpStatusCode.OK, rentalsResponse.StatusCode);
+
+        var rentals = await rentalsResponse.Content
+            .ReadFromJsonAsync<List<RentalResponseDto>>();
+
+        Assert.NotNull(rentals);
+
+        var saved = Assert.Single(rentals);
+
+        Assert.Equal(rental.Id, saved.Id);
+        Assert.Equal(rental.ReturnCode, saved.ReturnCode);
     }
 
     // Schlittschuhbestand für Ausleihtests über die API erstellen

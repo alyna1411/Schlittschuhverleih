@@ -37,6 +37,7 @@ vi.mock('../../../frontend/src/services/skateApi.js', () => ({
 vi.mock('../../../frontend/src/services/rentalApi.js', () => ({
   getAllRentals: vi.fn(),
   createRental: vi.fn(),
+  returnSkate: vi.fn(),
 }))
 
 // Testdaten für vorhandene Schlittschuhbestände
@@ -1028,6 +1029,68 @@ describe('SkatesView', () => {
     expect(dialog.get('.return-code').text()).toBe('ABCD-EFGH')
 
     expect(createRental).toHaveBeenCalledOnce()
+  })
+
+  // Druckaktion aus dem Erfolgsdialog an die Browser-Druckfunktion weiterleiten
+  it('druckt den Ausleihbeleg über den Erfolgsdialog', async () => {
+    const print = vi.fn()
+
+    vi.stubGlobal('print', print)
+
+    const wrapper = mountSkatesView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    mockSuccessfulRental()
+
+    const dialog = await openRentalDialog(wrapper)
+
+    // Vor erfolgreicher Ausleihe keine Druckaktion anbieten
+    expect(dialog.text()).not.toContain('Beleg drucken')
+    expect(print).not.toHaveBeenCalled()
+
+    // Ausleihe erfolgreich abschließen
+    await dialog.get('form').trigger('submit')
+    await flushPromises()
+
+    const printButton = dialog.findAll('.rental-success button')
+      .find(button => button.text().includes('Beleg drucken'))
+
+    expect(printButton).toBeDefined()
+
+    // Druckbeleg mit korrektem Rückgabecode bereitstellen
+    const receipt = document.body.querySelector('.rental-print-receipt')
+
+    expect(receipt).not.toBeNull()
+    expect(receipt.textContent).toContain('Bestand: #1')
+    expect(receipt.textContent).toContain('ABCD-EFGH')
+
+    // Browser-Druckfunktion über den Button auslösen
+    await printButton.trigger('click')
+
+    expect(print).toHaveBeenCalledOnce()
+
+    // Erfolgsdialog und Rückgabecode nach dem Drucken erhalten
+    expect(dialog.element.open).toBe(true)
+    expect(dialog.get('.return-code').text()).toBe('ABCD-EFGH')
+    expect(system.lastRentalCode.value).toBe('ABCD-EFGH')
+
+    // Druckaktion darf keine erneute Ausleihe auslösen
+    expect(createRental).toHaveBeenCalledOnce()
+    expect(system.availablePairs.value).toBe(3)
+    expect(system.rentedPairs.value).toBe(1)
+
+    // Druckbeleg beim Schließen des Erfolgsdialogs entfernen
+    await dialog.get('.rental-success .btn-primary')
+      .trigger('click')
+
+    await flushPromises()
+
+    expect(dialog.element.open).toBe(false)
+
+    expect(document.body.querySelector('.rental-print-receipt'))
+      .toBeNull()
   })
 
   // Begonnene Bestandserfassung während einer Ausleihe unverändert erhalten

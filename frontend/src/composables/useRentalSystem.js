@@ -3,7 +3,9 @@ import {
   getAllSkates, createSkate, updateSkateQuantity,
   updateSkateStorage,
 } from '../services/skateApi'
-import { getAllRentals, createRental } from '../services/rentalApi'
+import {
+  getAllRentals, createRental, returnSkate as apiReturnSkate,
+} from '../services/rentalApi'
 import { getAllStorageLocations } from '../services/storageApi'
 
 export const rentalSystemKey = Symbol('rental-system')
@@ -25,6 +27,9 @@ export function createRentalSystem() {
   const lastRentalCode = ref('')
   const lastRentalSkateId = ref(null)
   const selectedSkateId = ref(null)
+
+  // Informationen der erfolgreich abgeschlossenen Rückgabe
+  const completedReturn = ref(null)
 
   // Auswahlzustand über den Wechsel zwischen Bestand und Regalübersicht erhalten
   const selectedStorageLocation = ref('')
@@ -85,7 +90,7 @@ export function createRentalSystem() {
   // Gesamtbestand und verfügbare Schlittschuhpaare berechnen
   const totalPairs = computed(() => skates.value.reduce((sum, s) => sum + s.totalQuantity, 0))
   const availablePairs = computed(() => skates.value.reduce((sum, s) => sum + s.availableQuantity, 0))
-  
+
   // Anzahl der aktuell ausgeliehenen Schlittschuhpaare berechnen
   const rentedPairs = computed(() => totalPairs.value - availablePairs.value)
 
@@ -190,6 +195,29 @@ export function createRentalSystem() {
     return response.ok
   }
 
+  // Schlittschuhe zurückgeben und Bestands- sowie Ausleihdaten aktualisieren
+  async function returnRental(returnCode) {
+    const normalizedCode = String(returnCode ?? '').trim().toUpperCase()
+
+    const response = await runAction(
+      () => apiReturnSkate({ returnCode: normalizedCode }),
+      [loadSkates, loadRentals],
+      result => `Schlittschuhe #${result.skateId} erfolgreich zurückgegeben!`,
+    )
+
+    // Rückgabeinformationen unabhängig vom Ergebnis der Datenaktualisierung erhalten
+    if (response.ok) {
+      completedReturn.value = response.result
+    }
+
+    return response.ok
+  }
+
+  // Rückgabebestätigung schließen und zugehörige Informationen zurücksetzen
+  function closeCompletedReturn() {
+    completedReturn.value = null
+  }
+
   // Bestand erhöhen oder reduzieren und betroffene Anwendungsdaten aktualisieren
   function updateQuantity(id, change) {
     return runAction(
@@ -227,12 +255,12 @@ export function createRentalSystem() {
 
   return {
     skates, rentals, storageLocations, error, success,
-    lastRentalCode, lastRentalSkateId, selectedSkateId,
+    lastRentalCode, lastRentalSkateId, selectedSkateId, completedReturn,
     selectedStorageLocation, selectingStorageLocation, requiredStorageCapacity,
     storageSelectionSkateId,
     beginStorageSelection, chooseStorageLocation, cancelStorageSelection, clearSelectedStorageLocation,
     totalPairs, availablePairs, rentedPairs, shelfCapacity,
-    closeToast, loadAll, addSkate, rentSkate, updateQuantity, updateStorageLocation,
-    copyRentalCode,
+    closeToast, loadAll, addSkate, rentSkate, returnRental, closeCompletedReturn,
+    updateQuantity, updateStorageLocation, copyRentalCode,
   }
 }

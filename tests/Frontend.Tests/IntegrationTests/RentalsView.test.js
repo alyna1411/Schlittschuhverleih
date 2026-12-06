@@ -1,14 +1,29 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mount, enableAutoUnmount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mount, enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { effectScope } from 'vue'
 import RentalsView from '../../../frontend/src/views/RentalsView.vue'
 import {
   createRentalSystem,
   rentalSystemKey,
 } from '../../../frontend/src/composables/useRentalSystem.js'
+import { getAllSkates } from '../../../frontend/src/services/skateApi.js'
+import {
+  getAllRentals,
+  returnSkate,
+} from '../../../frontend/src/services/rentalApi.js'
 
 // Gemountete Komponenten nach jedem Test entfernen
 enableAutoUnmount(afterEach)
+
+// API-Aufrufe durch Mock-Funktionen ersetzen
+vi.mock('../../../frontend/src/services/skateApi.js', () => ({
+  getAllSkates: vi.fn(),
+}))
+
+vi.mock('../../../frontend/src/services/rentalApi.js', () => ({
+  getAllRentals: vi.fn(),
+  returnSkate: vi.fn(),
+}))
 
 // Testdaten für aktive Ausleihen unterschiedlicher Bestände
 const rentals = [
@@ -44,31 +59,86 @@ const rentals = [
   },
 ]
 
+// Erwartete API-Antwort nach erfolgreicher Rückgabe
+const returnedSkate = {
+  skateId: 6,
+  type: 'Eishockey',
+  category: 'Damen',
+  color: 'Rot',
+  size: 32,
+  storageLocation: 'A3.1',
+}
+
+// Aktualisierter Bestand nach erfolgreicher Rückgabe
+const skatesAfterReturn = [
+  {
+    id: 6,
+    type: 'Eishockey',
+    category: 'Damen',
+    color: 'Rot',
+    size: 32,
+    totalQuantity: 2,
+    availableQuantity: 1,
+    storageLocation: 'A3.1',
+  },
+  {
+    id: 3,
+    type: 'Eiskunstlauf',
+    category: 'Herren',
+    color: 'Schwarz',
+    size: 45,
+    totalQuantity: 1,
+    availableQuantity: 0,
+    storageLocation: 'A3.3',
+  },
+]
+
 let system
 let scope
 
 // Isolierten Anwendungszustand vor jedem Test initialisieren
 beforeEach(() => {
+  getAllSkates.mockResolvedValue([])
+  getAllRentals.mockResolvedValue(rentals)
+
   scope = effectScope()
   system = scope.run(() => createRentalSystem())
   system.rentals.value = rentals
 })
 
-// Reaktive Seiteneffekte nach jedem Test beenden
+// Reaktive Seiteneffekte und Mock-Funktionen nach jedem Test zurücksetzen
 afterEach(() => {
   scope?.stop()
   scope = undefined
+
+  vi.resetAllMocks()
 })
 
 // Zentralen Anwendungszustand für die Ausleihansicht bereitstellen
 function mountRentalsView() {
-  return mount(RentalsView, {
+  const wrapper = mount(RentalsView, {
     global: {
       provide: {
         [rentalSystemKey]: system,
       },
     },
   })
+
+  // Native Dialogmethoden für die Testumgebung simulieren
+  const dialog = wrapper.get('.return-success-dialog').element
+
+  dialog.showModal = vi.fn(() => {
+    dialog.setAttribute('open', '')
+  })
+
+  dialog.close = vi.fn(() => {
+    if (!dialog.open) return
+
+    dialog.removeAttribute('open')
+    dialog.dispatchEvent(new Event('close'))
+  })
+
+  return wrapper
 }
 
 describe('RentalsView', () => {
@@ -76,7 +146,7 @@ describe('RentalsView', () => {
   it('zeigt die aktiven Ausleihen und die Ergebnisanzahl an', () => {
     const wrapper = mountRentalsView()
 
-    expect(wrapper.get('h1').text()).toBe('Ausleihe')
+    expect(wrapper.get('h1').text()).toBe('Ausleihe & Rückgabe')
     expect(wrapper.findAll('tbody tr')).toHaveLength(3)
 
     expect(wrapper.get('.search-result-count').text())
@@ -159,5 +229,124 @@ describe('RentalsView', () => {
 
     expect(wrapper.get('.search-result-count').text())
       .toBe('3 von 3 aktiven Ausleihen')
+  })
+
+  // Rückgabe durchführen und aktualisierte Ausleihliste sowie Bestätigung prüfen
+  it('führt eine Rückgabe erfolgreich durch und zeigt die Rückgabebestätigung', async () => {
+    const wrapper = mountRentalsView()
+
+    system.skates.value = skatesAfterReturn.map(skate => ({
+      ...skate,
+      availableQuantity: 0,
+    }))
+
+    // Aktualisierte API-Daten nach erfolgreicher Rückgabe vorbereiten
+    returnSkate.mockResolvedValue(returnedSkate)
+    getAllSkates.mockResolvedValue(skatesAfterReturn)
+    getAllRentals.mockResolvedValue(
+      rentals.filter(rental => rental.id !== 11)
+    )
+
+    const input = wrapper.get('#return-code')
+    const dialog = wrapper.get('.return-success-dialog')
+
+    expect(dialog.element.open).toBe(false)
+
+    // Rückgabecode eingeben und Rückgabe auslösen
+    await input.setValue('abcdefgh')
+
+    expect(input.element.value).toBe('ABCD-EFGH')
+
+    await wrapper.get('.return-form').trigger('submit')
+    await flushPromises()
+
+    expect(returnSkate).toHaveBeenCalledOnce()
+    expect(returnSkate).toHaveBeenCalledWith({
+      returnCode: 'ABCD-EFGH',
+    })
+
+    expect(getAllSkates).toHaveBeenCalledOnce()
+    expect(getAllRentals).toHaveBeenCalledOnce()
+
+    // Formular nach erfolgreicher Rückgabe zurücksetzen
+    expect(input.element.value).toBe('')
+    expect(wrapper.get('.return-form button[type="submit"]').element.disabled)
+      .toBe(true)
+
+    // Abgeschlossene Ausleihe aus der Tabelle entfernen
+    expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+    expect(wrapper.get('tbody').text()).not.toContain('ABCD-EFGH')
+    expect(wrapper.get('tbody').text()).toContain('JKLM-NPQR')
+    expect(wrapper.get('tbody').text()).toContain('STUV-WXYZ')
+
+    expect(wrapper.get('.search-result-count').text())
+      .toBe('2 von 2 aktiven Ausleihen')
+
+    expect(system.availablePairs.value).toBe(1)
+    expect(system.rentedPairs.value).toBe(2)
+
+    // Rückgabebestätigung mit aktuellem Regalfach anzeigen
+    expect(dialog.element.open).toBe(true)
+    expect(dialog.get('.return-location-display strong').text())
+      .toBe('A3.1')
+
+    expect(dialog.get('.return-skate-details').text())
+      .toContain('Bestand #6')
+
+    expect(system.completedReturn.value).toEqual(returnedSkate)
+
+    // Rückgabebestätigung schließen
+    await dialog.get('button').trigger('click')
+    await flushPromises()
+
+    expect(dialog.element.open).toBe(false)
+    expect(system.completedReturn.value).toBeNull()
+
+    // Schließen darf keine weitere Rückgabe auslösen
+    expect(returnSkate).toHaveBeenCalledOnce()
+  })
+
+  // Fehlgeschlagene Rückgabe behandeln und eingegebenen Rückgabecode erhalten
+  it('behält den Rückgabecode bei einer fehlgeschlagenen Rückgabe bei', async () => {
+    const wrapper = mountRentalsView()
+
+    const message =
+      'Kein aktiver Ausleihvorgang mit diesem Rückgabecode gefunden.'
+
+    returnSkate.mockRejectedValue(new Error(message))
+
+    const input = wrapper.get('#return-code')
+
+    await input.setValue('AAAA-BBBB')
+
+    await wrapper.get('.return-form').trigger('submit')
+    await flushPromises()
+
+    expect(returnSkate).toHaveBeenCalledOnce()
+    expect(returnSkate).toHaveBeenCalledWith({
+      returnCode: 'AAAA-BBBB',
+    })
+
+    // Fehler im zentralen Anwendungszustand bereitstellen
+    expect(system.error.value).toBe(message)
+    expect(system.success.value).toBe('')
+    expect(system.completedReturn.value).toBeNull()
+
+    // Eingabe nach fehlgeschlagener Rückgabe erhalten
+    expect(input.element.value).toBe('AAAA-BBBB')
+    expect(input.element.disabled).toBe(false)
+
+    expect(wrapper.get('.return-form button[type="submit"]').element.disabled)
+      .toBe(false)
+
+    // Keine Rückgabebestätigung und keine Änderung der Ausleihliste
+    expect(wrapper.get('.return-success-dialog').element.open)
+      .toBe(false)
+
+    expect(wrapper.findAll('tbody tr')).toHaveLength(3)
+    expect(system.rentals.value).toEqual(rentals)
+
+    expect(getAllSkates).not.toHaveBeenCalled()
+    expect(getAllRentals).not.toHaveBeenCalled()
   })
 })
