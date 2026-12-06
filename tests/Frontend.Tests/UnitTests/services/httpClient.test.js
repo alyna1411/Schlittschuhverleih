@@ -102,6 +102,8 @@ describe('httpClient', () => {
       vi.fn().mockResolvedValue(
         new Response(JSON.stringify({
           detail: 'Lagerorte konnten nicht geladen werden.',
+          title: 'Serverfehler',
+          errors: { Storage: ['Andere Fehlermeldung.'] },
         }), {
           status: 500,
           headers: {
@@ -128,5 +130,71 @@ describe('httpClient', () => {
     await expect(
       apiRequest('/storage')
     ).rejects.toThrow('API-Anfrage fehlgeschlagen (HTTP 502).')
+  })
+
+  // Konkrete Validierungsmeldungen zusammenführen und Duplikate entfernen
+  it('zeigt eindeutige DTO-Validierungsmeldungen statt des Titels', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({
+        title: 'One or more validation errors occurred.',
+        errors: {
+          Size: ['Ungültige Größe.'],
+          Quantity: ['Ungültige Menge.', 'Ungültige Größe.', ''],
+        },
+      }), { status: 400 })
+    ))
+
+    await expect(apiRequest('/skates')).rejects.toThrow(
+      'Ungültige Größe. Ungültige Menge.'
+    )
+  })
+
+  // Problemtitel verwenden, wenn keine konkreten Meldungen vorliegen
+  it('verwendet den Problemtitel als Ersatzmeldung', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({
+        detail: ' ',
+        errors: { Size: [] },
+        title: 'Ungültige Eingabedaten',
+      }), { status: 400 })
+    ))
+
+    await expect(apiRequest('/skates')).rejects.toThrow(
+      'Ungültige Eingabedaten'
+    )
+  })
+
+  // Netzwerkfehler ohne technische Browserdetails melden
+  it('zeigt eine verständliche Meldung bei Netzwerkfehlern', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(
+      new TypeError('Failed to fetch')
+    ))
+
+    await expect(apiRequest('/storage')).rejects.toThrow(
+      'Keine Verbindung zum Server möglich. Bitte versuche es erneut.'
+    )
+  })
+
+  // Ungültige JSON-Erfolgsantwort verständlich melden
+  it('behandelt ungültige JSON-Erfolgsantworten', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response('Kein JSON', { status: 200 })
+    ))
+
+    await expect(apiRequest('/storage')).rejects.toThrow(
+      'Der Server hat eine ungültige Antwort zurückgegeben.'
+    )
+  })
+
+  // Erfolgreiche Antwort ohne Inhalt nicht als JSON parsen
+  it('gibt bei HTTP 204 null zurück', async () => {
+    const response = new Response(null, { status: 204 })
+    const jsonSpy = vi.spyOn(response, 'json')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
+
+    await expect(apiRequest('/storage'))
+      .resolves.toBeNull()
+
+    expect(jsonSpy).not.toHaveBeenCalled()
   })
 })

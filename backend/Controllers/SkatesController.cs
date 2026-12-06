@@ -20,6 +20,7 @@ public class SkatesController : ControllerBase
     public async Task<ActionResult<List<SkateResponseDto>>> GetAll()
     {
         var skates = await _skateService.GetAllAsync();
+
         return Ok(skates);
     }
 
@@ -28,30 +29,11 @@ public class SkatesController : ControllerBase
     public async Task<ActionResult<SkateResponseDto>> Create(
         CreateSkateDto dto)
     {
-        try
-        {
-            var skate = await _skateService.CreateAsync(dto);
+        var skate = await _skateService.CreateAsync(dto);
 
-            return StatusCode(
-                StatusCodes.Status201Created,
-                skate);
-        }
-        // Ungültige Eingabedaten
-        catch (ArgumentException ex)
-        {
-            return Problem(
-                statusCode: StatusCodes.Status400BadRequest,
-                title: "Ungültige Eingabedaten",
-                detail: ex.Message);
-        }
-        // Konflikt mit dem vorhandenen Bestand oder der Lagerkapazität
-        catch (InvalidOperationException ex)
-        {
-            return Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                title: "Bestandskonflikt",
-                detail: ex.Message);
-        }
+        return StatusCode(
+            StatusCodes.Status201Created,
+            skate);
     }
 
     // Schlittschuhbestand erhöhen oder reduzieren
@@ -60,37 +42,13 @@ public class SkatesController : ControllerBase
         int id,
         UpdateSkateQuantityDto dto)
     {
-        try
-        {
-            var skate = await _skateService.UpdateQuantityAsync(id, dto);
+        var skate = await _skateService.UpdateQuantityAsync(id, dto);
 
-            // Nicht vorhandenen Schlittschuhbestand melden
-            if (skate is null)
-            {
-                return Problem(
-                    statusCode: StatusCodes.Status404NotFound,
-                    title: "Schlittschuhe nicht gefunden",
-                    detail: $"Schlittschuh-ID #{id} existiert nicht.");
-            }
+        // Nicht vorhandenen Schlittschuhbestand melden
+        if (skate is null)
+            return SkateNotFound(id);
 
-            return Ok(skate);
-        }
-        // Ungültige Eingabedaten
-        catch (ArgumentException ex)
-        {
-            return Problem(
-                statusCode: StatusCodes.Status400BadRequest,
-                title: "Ungültige Eingabedaten",
-                detail: ex.Message);
-        }
-        // Konflikt mit dem vorhandenen Bestand oder der Lagerkapazität
-        catch (InvalidOperationException ex)
-        {
-            return Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                title: "Bestandskonflikt",
-                detail: ex.Message);
-        }
+        return Ok(skate);
     }
 
     // Vorhandene Schlittschuhe in ein anderes Regalfach verschieben
@@ -99,36 +57,21 @@ public class SkatesController : ControllerBase
         int id,
         UpdateSkateStorageDto dto)
     {
-        try
-        {
-            var skate = await _skateService.UpdateStorageAsync(id, dto);
+        var skate = await _skateService.UpdateStorageAsync(id, dto);
 
-            // Nicht vorhandenen Schlittschuhbestand melden
-            if (skate is null)
-            {
-                return Problem(
-                    statusCode: StatusCodes.Status404NotFound,
-                    title: "Schlittschuhe nicht gefunden",
-                    detail: $"Schlittschuh-ID #{id} existiert nicht.");
-            }
+        // Nicht vorhandenen Schlittschuhbestand melden
+        if (skate is null)
+            return SkateNotFound(id);
 
-            return Ok(skate);
-        }
-        // Ungültige Eingabedaten
-        catch (ArgumentException ex)
-        {
-            return Problem(
-                statusCode: StatusCodes.Status400BadRequest,
-                title: "Ungültige Eingabedaten",
-                detail: ex.Message);
-        }
-        // Konflikt mit dem vorhandenen Bestand oder der Lagerkapazität
-        catch (InvalidOperationException ex)
-        {
-            return Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                title: "Bestandskonflikt",
-                detail: ex.Message);
-        }
+        return Ok(skate);
+    }
+
+    // Einheitliche HTTP-Antwort für nicht vorhandene Schlittschuhbestände erzeugen
+    private ObjectResult SkateNotFound(int id)
+    {
+        return Problem(
+            statusCode: StatusCodes.Status404NotFound,
+            title: "Schlittschuhe nicht gefunden",
+            detail: $"Schlittschuh-ID #{id} existiert nicht.");
     }
 }

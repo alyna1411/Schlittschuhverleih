@@ -16,6 +16,13 @@ export function useRentalSystem() {
   return system
 }
 
+// Fehlermeldung übernehmen oder verständliche Ersatzmeldung verwenden
+function getErrorMessage(error, fallback) {
+  return typeof error?.message === 'string' && error.message.trim()
+    ? error.message
+    : fallback
+}
+
 export function createRentalSystem() {
   const skates = ref([])
   const rentals = ref([])
@@ -140,7 +147,10 @@ export function createRentalSystem() {
     const failure = results.find(result => result.status === 'rejected')
 
     if (failure) {
-      error.value = failure.reason?.message ?? 'Daten konnten nicht geladen werden.'
+      error.value = getErrorMessage(
+        failure.reason,
+        'Daten konnten nicht geladen werden.',
+      )
     }
   }
 
@@ -153,17 +163,32 @@ export function createRentalSystem() {
     try {
       result = await action()
     } catch (err) {
-      error.value = err.message
+      error.value = getErrorMessage(
+        err,
+        'Die Aktion konnte nicht ausgeführt werden.',
+      )
+
       return { ok: false, result: null }
     }
 
     // Erfolgreiche API-Aktion nicht durch einen nachfolgenden Ladefehler entwerten
     success.value = typeof message === 'function' ? message(result) : message
 
-    try {
-      await Promise.all(reload.map(loader => loader()))
-    } catch (err) {
-      error.value = `Speichern erfolgreich, aber die Anzeige konnte nicht aktualisiert werden: ${err.message}`
+    // Alle betroffenen Ladeanfragen unabhängig voneinander abschließen
+    const results = await Promise.allSettled(
+      reload.map(loader => loader())
+    )
+
+    // Fehlgeschlagene Datenaktualisierung getrennt vom Aktionsergebnis melden
+    const failure = results.find(result => result.status === 'rejected')
+
+    if (failure) {
+      const detail = getErrorMessage(
+        failure.reason,
+        'Daten konnten nicht geladen werden.',
+      )
+
+      error.value = `Speichern erfolgreich, aber die Anzeige konnte nicht aktualisiert werden: ${detail}`
     }
 
     return { ok: true, result }

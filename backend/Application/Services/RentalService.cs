@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using backend.Application.DTOs.Rentals;
+using backend.Application.Exceptions;
 using backend.Application.Interfaces;
 using backend.Domain.Entities;
 
@@ -40,7 +41,10 @@ public class RentalService
     {
         // Prüfen, ob eine gültige Schlittschuh-ID angegeben wurde
         if (dto.SkateId < 1)
-            throw new ArgumentException("Ungültige Schlittschuh-ID.");
+        {
+            throw new ApplicationValidationException(
+                "Ungültige Schlittschuh-ID.");
+        }
 
         // Transaktion für Ausleihe und Bestandsänderung starten
         await using var transaction =
@@ -51,12 +55,15 @@ public class RentalService
             await _skateRepository.GetByIdForUpdateAsync(dto.SkateId);
 
         if (skate is null)
-            throw new ArgumentException("Schlittschuhe existieren nicht.");
+        {
+            throw new ApplicationValidationException(
+                "Schlittschuhe existieren nicht.");
+        }
 
         // Ausleihe verhindern, wenn kein Paar mehr verfügbar ist
         if (skate.AvailableQuantity < 1)
         {
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 "Schlittschuhe aktuell nicht verfügbar.");
         }
 
@@ -96,13 +103,13 @@ public class RentalService
         // Vollständigkeit und Format des Rückgabecodes überprüfen
         if (string.IsNullOrEmpty(returnCode))
         {
-            throw new ArgumentException(
+            throw new ApplicationValidationException(
                 "Der Rückgabecode ist erforderlich.");
         }
 
         if (!Regex.IsMatch(returnCode, @"\A[A-Z0-9]{4}-[A-Z0-9]{4}\z"))
         {
-            throw new ArgumentException(
+            throw new ApplicationValidationException(
                 "Der Rückgabecode muss dem Format XXXX-XXXX entsprechen.");
         }
 
@@ -123,14 +130,14 @@ public class RentalService
         // Rückgabe bei ungültigem verfügbarem Bestand verhindern
         if (skate.AvailableQuantity < 0)
         {
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 "Die Rückgabe ist aufgrund eines ungültigen Bestandszustands nicht möglich.");
         }
 
         // Überschreitung des Gesamtbestands durch die Rückgabe verhindern
         if (skate.AvailableQuantity >= skate.TotalQuantity)
         {
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 "Die Rückgabe ist nicht möglich, da der Bestand bereits vollständig verfügbar ist.");
         }
 
@@ -172,6 +179,7 @@ public class RentalService
                 return returnCode;
         }
 
+        // Fehlgeschlagene Codegenerierung als internen technischen Fehler melden
         throw new InvalidOperationException(
             "Es konnte kein eindeutiger Rückgabecode erzeugt werden.");
     }

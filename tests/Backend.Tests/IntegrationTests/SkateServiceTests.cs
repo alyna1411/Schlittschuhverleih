@@ -1,4 +1,5 @@
 using backend.Application.DTOs.Skates;
+using backend.Application.Exceptions;
 using backend.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -70,7 +71,7 @@ public class SkateServiceTests
         var service = TestServiceFactory.CreateSkateService(
             database.Context);
 
-        await Assert.ThrowsAsync<ArgumentException>(() =>
+        await Assert.ThrowsAsync<ApplicationValidationException>(() =>
             service.CreateAsync(new CreateSkateDto
             {
                 Type = type,
@@ -96,7 +97,7 @@ public class SkateServiceTests
         var service = TestServiceFactory.CreateSkateService(
             database.Context);
 
-        await Assert.ThrowsAsync<ArgumentException>(() =>
+        await Assert.ThrowsAsync<ApplicationValidationException>(() =>
             service.CreateAsync(new CreateSkateDto
             {
                 Type = "Eiskunstlauf",
@@ -143,7 +144,7 @@ public class SkateServiceTests
             database.Context);
 
         // Versuchen, sechs weitere Paare im selben Regalfach anzulegen
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAsync<ConflictException>(() =>
             service.CreateAsync(new CreateSkateDto
             {
                 Type = "Eishockey",
@@ -188,7 +189,7 @@ public class SkateServiceTests
             database.Context);
 
         // Trotz nur zwei verfügbarer Paare sind acht Plätze reserviert
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAsync<ConflictException>(() =>
             service.CreateAsync(new CreateSkateDto
             {
                 Type = "Eishockey",
@@ -236,7 +237,7 @@ public class SkateServiceTests
         var service = TestServiceFactory.CreateSkateService(
             database.Context);
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
             service.CreateAsync(new CreateSkateDto
             {
                 Type = type,
@@ -448,7 +449,7 @@ public class SkateServiceTests
             database.Context);
 
         // Bestandsänderung trotz fachlichen Konflikts versuchen
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
             service.UpdateQuantityAsync(
                 id,
                 new UpdateSkateQuantityDto
@@ -502,7 +503,7 @@ public class SkateServiceTests
             database.Context);
 
         // Ungültige Bestandsänderung direkt über den Service versuchen
-        var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
+        var exception = await Assert.ThrowsAsync<ApplicationValidationException>(() =>
             service.UpdateQuantityAsync(
                 id,
                 new UpdateSkateQuantityDto
@@ -660,7 +661,7 @@ public class SkateServiceTests
             database.Context);
 
         // Drei verfügbare Paare würden passen, der Gesamtbestand jedoch nicht
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
             service.UpdateStorageAsync(
                 id,
                 new UpdateSkateStorageDto
@@ -694,7 +695,7 @@ public class SkateServiceTests
             database.Context);
 
         // Lagerortwechsel trotz identischem Bestand im Zielregalfach versuchen
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
             service.UpdateStorageAsync(
                 id,
                 new UpdateSkateStorageDto
@@ -761,7 +762,7 @@ public class SkateServiceTests
         var service = TestServiceFactory.CreateSkateService(
             database.Context);
 
-        var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
+        var exception = await Assert.ThrowsAsync<ApplicationValidationException>(() =>
             service.UpdateStorageAsync(
                 id,
                 new UpdateSkateStorageDto
@@ -790,7 +791,7 @@ public class SkateServiceTests
         var service = TestServiceFactory.CreateSkateService(
             database.Context);
 
-        var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
+        var exception = await Assert.ThrowsAsync<ApplicationValidationException>(() =>
             service.UpdateStorageAsync(
                 id,
                 new UpdateSkateStorageDto

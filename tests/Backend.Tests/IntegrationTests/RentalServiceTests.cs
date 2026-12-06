@@ -1,4 +1,5 @@
 using backend.Application.DTOs.Rentals;
+using backend.Application.Exceptions;
 using backend.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using backend.Infrastructure.Persistence;
@@ -116,7 +117,7 @@ public class RentalServiceTests
             database.Context);
 
         // Ausleihe trotz fehlender Verfügbarkeit versuchen
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
             service.CreateAsync(new CreateRentalDto
             {
                 SkateId = skateId
@@ -141,7 +142,7 @@ public class RentalServiceTests
         var service = TestServiceFactory.CreateRentalService(
             database.Context);
 
-        var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
+        var exception = await Assert.ThrowsAsync<ApplicationValidationException>(() =>
             service.CreateAsync(new CreateRentalDto
             {
                 SkateId = 99999
@@ -169,7 +170,7 @@ public class RentalServiceTests
         var service = TestServiceFactory.CreateRentalService(
             database.Context);
 
-        var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
+        var exception = await Assert.ThrowsAsync<ApplicationValidationException>(() =>
             service.CreateAsync(new CreateRentalDto
             {
                 SkateId = invalidId
@@ -469,7 +470,7 @@ public class RentalServiceTests
         database.Context.ChangeTracker.Clear();
 
         // Rückgabe trotz bereits vollständig verfügbarem Bestand versuchen
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
             service.ReturnAsync(new ReturnSkateDto
             {
                 ReturnCode = "AAAA-AAA2"

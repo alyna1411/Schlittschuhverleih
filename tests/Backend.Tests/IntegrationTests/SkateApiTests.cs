@@ -121,6 +121,11 @@ public class SkateApiTests
 
         Assert.NotNull(problem);
         Assert.Equal(400, problem.Status);
+        Assert.Equal("Ungültige Eingabedaten", problem.Title);
+        Assert.Equal("/api/skates", problem.Instance);
+        Assert.True(problem.Extensions.ContainsKey("traceId"));
+        Assert.Equal("application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
         Assert.Equal(
             "Ungültige Kombination aus Typ, Kategorie und Farbe.",
             problem.Detail);
@@ -152,6 +157,11 @@ public class SkateApiTests
 
         Assert.NotNull(problem);
         Assert.Equal(409, problem.Status);
+        Assert.Equal("Konflikt bei der Verarbeitung", problem.Title);
+        Assert.Equal("/api/skates", problem.Instance);
+        Assert.True(problem.Extensions.ContainsKey("traceId"));
+        Assert.Equal("application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
         Assert.Equal(
             "Schlittschuhe existieren bereits im Regalfach.",
             problem.Detail);
@@ -191,6 +201,7 @@ public class SkateApiTests
 
         Assert.NotNull(problem);
         Assert.Equal(409, problem.Status);
+        Assert.Equal("Konflikt bei der Verarbeitung", problem.Title);
         Assert.Equal(
             "Das Regalfach hat nicht genügend freie Slots.",
             problem.Detail);
@@ -292,7 +303,7 @@ public class SkateApiTests
 
         Assert.NotNull(problem);
         Assert.Equal(409, problem.Status);
-        Assert.Equal("Bestandskonflikt", problem.Title);
+        Assert.Equal("Konflikt bei der Verarbeitung", problem.Title);
         Assert.Equal(expectedDetail, problem.Detail);
 
         // Unveränderten Bestand nach abgelehnter Anfrage überprüfen
@@ -490,7 +501,7 @@ public class SkateApiTests
 
         Assert.NotNull(problem);
         Assert.Equal(409, problem.Status);
-        Assert.Equal("Bestandskonflikt", problem.Title);
+        Assert.Equal("Konflikt bei der Verarbeitung", problem.Title);
         Assert.Equal(expectedDetail, problem.Detail);
 
         // Unveränderte Bestände nach abgelehntem Lagerortwechsel überprüfen

@@ -133,7 +133,7 @@ public class RentalApiTests
 
         Assert.NotNull(problem);
         Assert.Equal(409, problem.Status);
-        Assert.Equal("Ausleihkonflikt", problem.Title);
+        Assert.Equal("Konflikt bei der Verarbeitung", problem.Title);
         Assert.Equal(
             "Schlittschuhe aktuell nicht verfügbar.",
             problem.Detail);
@@ -306,7 +306,7 @@ public class RentalApiTests
 
         Assert.NotNull(problem);
         Assert.Equal(409, problem.Status);
-        Assert.Equal("Ausleihkonflikt", problem.Title);
+        Assert.Equal("Konflikt bei der Verarbeitung", problem.Title);
         Assert.Equal(
             "Schlittschuhe aktuell nicht verfügbar.",
             problem.Detail);
@@ -498,7 +498,7 @@ public class RentalApiTests
 
         Assert.NotNull(problem);
         Assert.Equal(409, problem.Status);
-        Assert.Equal("Rückgabekonflikt", problem.Title);
+        Assert.Equal("Konflikt bei der Verarbeitung", problem.Title);
         Assert.Equal(
             "Die Rückgabe ist nicht möglich, da der Bestand bereits vollständig verfügbar ist.",
             problem.Detail);

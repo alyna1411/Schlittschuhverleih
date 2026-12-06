@@ -116,7 +116,7 @@ test('Schlittschuhe mit Regalfachauswahl erfassen und Bestandsmengen ändern', a
 
         if (occupiedPairs + amount > 10) {
           return json({
-            title: 'Bestandskonflikt',
+            title: 'Konflikt bei der Verarbeitung',
             detail: 'Das Regalfach hat nicht genügend freie Slots.',
             status: 409,
           }, 409)
@@ -132,7 +132,7 @@ test('Schlittschuhe mit Regalfachauswahl erfassen und Bestandsmengen ändern', a
         )
       ) {
         return json({
-          title: 'Bestandskonflikt',
+          title: 'Konflikt bei der Verarbeitung',
           detail: 'Die Menge kann nicht reduziert werden. Mindestens ein Paar muss im Gesamtbestand bleiben und die Reduktionsmenge darf den verfügbaren Bestand nicht überschreiten.',
           status: 409,
         }, 409)
@@ -648,7 +648,7 @@ test('Schlittschuhbestände unter Berücksichtigung der Lagerkapazität verschie
 
       if (occupiedPairs + skate.totalQuantity > 10) {
         return json({
-          title: 'Bestandskonflikt',
+          title: 'Konflikt bei der Verarbeitung',
           detail: 'Das Regalfach hat nicht genügend freie Slots.',
           status: 409,
         }, 409)
@@ -666,7 +666,7 @@ test('Schlittschuhbestände unter Berücksichtigung der Lagerkapazität verschie
 
       if (duplicate) {
         return json({
-          title: 'Bestandskonflikt',
+          title: 'Konflikt bei der Verarbeitung',
           detail: 'Schlittschuhe existieren bereits im Regalfach.',
           status: 409,
         }, 409)
@@ -1034,7 +1034,9 @@ test('Schlittschuhe ausleihen und zurückgeben sowie Bestand und Lagerkapazität
 
       if (skateId !== skate.id || skate.availableQuantity <= 0) {
         return json({
+          title: 'Konflikt bei der Verarbeitung',
           detail: 'Schlittschuhe aktuell nicht verfügbar.',
+          status: 409,
         }, 409)
       }
 

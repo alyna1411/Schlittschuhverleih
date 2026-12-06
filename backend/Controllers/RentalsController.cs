@@ -20,6 +20,7 @@ public class RentalsController : ControllerBase
     public async Task<ActionResult<List<RentalResponseDto>>> GetAll()
     {
         var rentals = await _rentalService.GetAllAsync();
+
         return Ok(rentals);
     }
 
@@ -28,30 +29,11 @@ public class RentalsController : ControllerBase
     public async Task<ActionResult<RentalResponseDto>> Create(
         CreateRentalDto dto)
     {
-        try
-        {
-            var rental = await _rentalService.CreateAsync(dto);
+        var rental = await _rentalService.CreateAsync(dto);
 
-            return StatusCode(
-                StatusCodes.Status201Created,
-                rental);
-        }
-        // Ungültige Eingabedaten
-        catch (ArgumentException ex)
-        {
-            return Problem(
-                statusCode: StatusCodes.Status400BadRequest,
-                title: "Ungültige Eingabedaten",
-                detail: ex.Message);
-        }
-        // Konflikt bei der Durchführung der Ausleihe
-        catch (InvalidOperationException ex)
-        {
-            return Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                title: "Ausleihkonflikt",
-                detail: ex.Message);
-        }
+        return StatusCode(
+            StatusCodes.Status201Created,
+            rental);
     }
 
     // Ausgeliehene Schlittschuhe anhand des Rückgabecodes zurückgeben
@@ -59,37 +41,18 @@ public class RentalsController : ControllerBase
     public async Task<ActionResult<ReturnResponseDto>> Return(
         ReturnSkateDto dto)
     {
-        try
-        {
-            var result = await _rentalService.ReturnAsync(dto);
+        var result = await _rentalService.ReturnAsync(dto);
 
-            // Unbekannten oder bereits verwendeten Rückgabecode ablehnen
-            if (result is null)
-            {
-                return Problem(
-                    statusCode: StatusCodes.Status404NotFound,
-                    title: "Ausleihe nicht gefunden",
-                    detail: "Kein aktiver Ausleihvorgang mit diesem Rückgabecode gefunden.");
-            }
-
-            // Rückgabeinformationen einschließlich aktuellem Regalfach zurückgeben
-            return Ok(result);
-        }
-        // Ungültige Eingabedaten
-        catch (ArgumentException ex)
+        // Unbekannten oder bereits verwendeten Rückgabecode ablehnen
+        if (result is null)
         {
             return Problem(
-                statusCode: StatusCodes.Status400BadRequest,
-                title: "Ungültige Eingabedaten",
-                detail: ex.Message);
+                statusCode: StatusCodes.Status404NotFound,
+                title: "Ausleihe nicht gefunden",
+                detail: "Kein aktiver Ausleihvorgang mit diesem Rückgabecode gefunden.");
         }
-        // Konflikt bei der Durchführung der Rückgabe
-        catch (InvalidOperationException ex)
-        {
-            return Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                title: "Rückgabekonflikt",
-                detail: ex.Message);
-        }
+
+        // Rückgabeinformationen einschließlich aktuellem Regalfach zurückgeben
+        return Ok(result);
     }
 }

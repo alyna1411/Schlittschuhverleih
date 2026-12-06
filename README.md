@@ -106,6 +106,9 @@ Schlittschuhverleih/
 │   │   │   │   └── UpdateSkateStorageDto.cs
 │   │   │   └── Storage/
 │   │   │       └── StorageLocationResponseDto.cs
+│   │   ├── Exceptions/
+│   │   │   ├── ApplicationValidationException.cs
+│   │   │   └── ConflictException.cs
 │   │   ├── Interfaces/
 │   │   │   ├── IRentalRepository.cs
 │   │   │   ├── ISkateRepository.cs
@@ -129,6 +132,7 @@ Schlittschuhverleih/
 │   │       └── StorageRules.cs
 │   ├── Infrastructure/
 │   │   ├── Api/
+│   │   │   └── ApiExceptionHandler.cs
 │   │   ├── Persistence/
 │   │   │   ├── Configurations/
 │   │   │   │   ├── RentalConfiguration.cs

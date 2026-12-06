@@ -1294,4 +1294,61 @@ describe('useRentalSystem', () => {
     expect(system.lastRentalSkateId.value).toBe(1)
     expect(system.rentals.value).toEqual([createdRental])
   })
+
+  // Ladefehler ohne message-Eigenschaft verständlich melden
+  it('verwendet eine Ersatzmeldung bei unbekannten Ladefehlern', async () => {
+    getAllStorageLocations.mockRejectedValue(null)
+
+    await system.loadAll()
+
+    expect(system.error.value).toBe('Daten konnten nicht geladen werden.')
+  })
+
+  // Fehlgeschlagene API-Aktion ohne message-Eigenschaft behandeln
+  it('verwendet eine Ersatzmeldung bei unbekannten Aktionsfehlern', async () => {
+    createSkate.mockRejectedValue(null)
+
+    const result = await system.addSkate(newSkateData)
+
+    expect(result).toEqual({ ok: false, result: null })
+    expect(system.error.value).toBe('Die Aktion konnte nicht ausgeführt werden.')
+    expect(system.success.value).toBe('')
+    expect(getAllSkates).not.toHaveBeenCalled()
+    expect(getAllStorageLocations).not.toHaveBeenCalled()
+  })
+
+  // Auch bei einem Ladefehler alle laufenden Aktualisierungen abwarten
+  it('wartet nach erfolgreicher Speicherung auf alle Ladeanfragen', async () => {
+    createSkate.mockResolvedValue(createdSkate)
+    getAllStorageLocations.mockRejectedValue(null)
+
+    let resolveSkates
+    getAllSkates.mockReturnValue(new Promise(resolve => {
+      resolveSkates = resolve
+    }))
+
+    let finished = false
+    const action = system.addSkate(newSkateData).then(result => {
+      finished = true
+      return result
+    })
+
+    // Bereits gestartete Promise-Verarbeitung vollständig ablaufen lassen
+    await new Promise(resolve => setTimeout(resolve, 0))
+
+    try {
+      expect(getAllSkates).toHaveBeenCalledOnce()
+      expect(getAllStorageLocations).toHaveBeenCalledOnce()
+      expect(finished).toBe(false)
+    } finally {
+      resolveSkates([...skates, createdSkate])
+    }
+
+    expect(await action).toEqual({ ok: true, result: createdSkate })
+    expect(system.skates.value).toEqual([...skates, createdSkate])
+    expect(system.success.value).toBe('Schlittschuhe erfolgreich hinzugefügt!')
+    expect(system.error.value).toBe(
+      'Speichern erfolgreich, aber die Anzeige konnte nicht aktualisiert werden: Daten konnten nicht geladen werden.'
+    )
+  })
 })

@@ -1,4 +1,5 @@
 using backend.Application.DTOs.Skates;
+using backend.Application.Exceptions;
 using backend.Application.Interfaces;
 using backend.Domain.Entities;
 using backend.Domain.Rules;
@@ -39,14 +40,14 @@ public class SkateService
         if (!SkateRules.IsValidCombination(
                 dto.Type, dto.Category, dto.Color))
         {
-            throw new ArgumentException(
+            throw new ApplicationValidationException(
                 "Ungültige Kombination aus Typ, Kategorie und Farbe.");
         }
 
         if (!SkateRules.IsValidSize(dto.Size) ||
             !SkateRules.IsValidInitialQuantity(dto.Quantity))
         {
-            throw new ArgumentException(
+            throw new ApplicationValidationException(
                 "Ungültige Größe oder Menge.");
         }
 
@@ -55,12 +56,14 @@ public class SkateService
             ?? string.Empty;
 
         if (!StorageRules.IsValidCode(code))
-            throw new ArgumentException("Ungültiger Regalfachcode.");
+            throw new ApplicationValidationException(
+                "Ungültiger Regalfachcode.");
 
         var location = await _storageRepository.GetByCodeAsync(code);
 
         if (location is null)
-            throw new ArgumentException("Regalfach existiert nicht.");
+            throw new ApplicationValidationException(
+                "Regalfach existiert nicht.");
 
         await EnsureStorageCapacityAsync(
             location.Id,
@@ -86,7 +89,7 @@ public class SkateService
 
         if (duplicate)
         {
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 "Schlittschuhe existieren bereits im Regalfach.");
         }
 
@@ -117,7 +120,7 @@ public class SkateService
         if (dto.Amount < 1 ||
             (dto.Action != "increase" && dto.Action != "decrease"))
         {
-            throw new ArgumentException(
+            throw new ApplicationValidationException(
                 "Ungültige Bestandsänderung.");
         }
 
@@ -139,7 +142,7 @@ public class SkateService
             if ((long)skate.TotalQuantity + dto.Amount > int.MaxValue ||
                 (long)skate.AvailableQuantity + dto.Amount > int.MaxValue)
             {
-                throw new InvalidOperationException(
+                throw new ConflictException(
                     "Die Bestandsmenge ist zu groß.");
             }
 
@@ -155,7 +158,7 @@ public class SkateService
                     skate.AvailableQuantity,
                     dto.Amount))
             {
-                throw new InvalidOperationException(
+                throw new ConflictException(
                     "Die Menge kann nicht reduziert werden. " +
                     "Mindestens ein Paar muss im Gesamtbestand bleiben " +
                     "und die Reduktionsmenge darf den verfügbaren " +
@@ -184,7 +187,8 @@ public class SkateService
             ?? string.Empty;
 
         if (!StorageRules.IsValidCode(code))
-            throw new ArgumentException("Ungültiger Regalfachcode.");
+            throw new ApplicationValidationException(
+                "Ungültiger Regalfachcode.");
 
         // Vorhandenen Bestand zur Änderung laden
         var skate = await _skateRepository.GetByIdForUpdateAsync(id);
@@ -197,7 +201,8 @@ public class SkateService
             await _storageRepository.GetByCodeAsync(code);
 
         if (targetLocation is null)
-            throw new ArgumentException("Zielregalfach existiert nicht.");
+            throw new ApplicationValidationException(
+                "Zielregalfach existiert nicht.");
 
         // Keine Änderung, wenn das Regalfach bereits stimmt
         if (skate.StorageLocationId == targetLocation.Id)
@@ -220,7 +225,7 @@ public class SkateService
 
         if (duplicate)
         {
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 "Schlittschuhe existieren bereits im Regalfach.");
         }
 
@@ -247,7 +252,7 @@ public class SkateService
                 additionalQuantity,
                 maxCapacity))
         {
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 "Das Regalfach hat nicht genügend freie Slots.");
         }
     }

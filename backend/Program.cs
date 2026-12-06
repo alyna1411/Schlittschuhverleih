@@ -4,6 +4,7 @@ using backend.Application.Services;
 using backend.Infrastructure.Persistence.Seed;
 using backend.Application.Interfaces;
 using backend.Infrastructure.Repositories;
+using backend.Infrastructure.Api;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -37,10 +38,17 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 // Controllers für REST-API registrieren
 builder.Services.AddControllers();
 
+// Zentrale Fehlerbehandlung und standardisierte ProblemDetails-Antworten registrieren
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+
 // OpenAPI-Beschreibung für die Entwicklung bereitstellen
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+// Zentrale Fehlerbehandlung für eingehende HTTP-Anfragen aktivieren
+app.UseExceptionHandler();
 
 // Datenbankmigrationen beim Anwendungsstart anwenden
 using (var scope = app.Services.CreateScope())
