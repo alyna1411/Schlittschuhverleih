@@ -112,4 +112,145 @@ public class StorageServiceTests
         Assert.Equal(7, result.OccupiedPairs);
         Assert.Equal(3, result.FreeCapacity);
     }
+
+    // Ungültige Regalfachcodes auf Datenbankebene verhindern
+    [Theory]
+    [InlineData("D1.1")]
+    [InlineData("A4.1")]
+    [InlineData("A1.0")]
+    [InlineData("A11")]
+    public async Task Database_ShouldRejectInvalidStorageCode(
+        string code)
+    {
+        await using var db = await TestDatabase.CreateAsync();
+
+        db.Context.StorageLocations.Add(new StorageLocation
+        {
+            Code = code,
+            MaxCapacity = 10
+        });
+
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() =>
+            db.Context.SaveChangesAsync());
+
+        Assert.Contains(
+            "CK_StorageLocations_Code",
+            exception.InnerException?.Message ?? string.Empty);
+
+        db.Context.ChangeTracker.Clear();
+
+        Assert.Empty(await db.Context.StorageLocations.ToListAsync());
+    }
+
+    // Ungültige Regalfachkapazität auf Datenbankebene verhindern
+    [Fact]
+    public async Task Database_ShouldRejectInvalidMaxCapacity()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+
+        var location = new StorageLocation
+        {
+            Code = "A1.1",
+            MaxCapacity = 10
+        };
+
+        db.Context.StorageLocations.Add(location);
+        await db.Context.SaveChangesAsync();
+
+        // Bereits gespeicherte Kapazität auf einen ungültigen Wert setzen
+        location.MaxCapacity = 0;
+
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() =>
+            db.Context.SaveChangesAsync());
+
+        Assert.Contains(
+            "CK_StorageLocations_MaxCapacity",
+            exception.InnerException?.Message ?? string.Empty);
+
+        db.Context.ChangeTracker.Clear();
+
+        var saved = await db.Context.StorageLocations
+            .AsNoTracking()
+            .SingleAsync();
+
+        Assert.Equal(10, saved.MaxCapacity);
+    }
+
+    // Doppelte Regalfachcodes durch den Datenbankindex verhindern
+    [Fact]
+    public async Task Database_ShouldRejectDuplicateStorageCode()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+
+        db.Context.StorageLocations.Add(new StorageLocation
+        {
+            Code = "A1.1",
+            MaxCapacity = 10
+        });
+
+        await db.Context.SaveChangesAsync();
+
+        db.Context.StorageLocations.Add(new StorageLocation
+        {
+            Code = "A1.1",
+            MaxCapacity = 10
+        });
+
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() =>
+            db.Context.SaveChangesAsync());
+
+        Assert.Contains(
+            "UNIQUE constraint failed",
+            exception.InnerException?.Message ?? string.Empty);
+
+        db.Context.ChangeTracker.Clear();
+
+        Assert.Single(await db.Context.StorageLocations.ToListAsync());
+    }
+
+    // Direkte Löschung eines belegten Regalfachs verhindern
+    [Fact]
+    public async Task Database_ShouldRejectOccupiedStorageDeletion()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+
+        var location = new StorageLocation
+        {
+            Code = "A1.1",
+            MaxCapacity = 10
+        };
+
+        db.Context.Skates.Add(new Skate
+        {
+            Type = "Eiskunstlauf",
+            Category = "Damen",
+            Color = "Weiß",
+            Size = 38,
+            TotalQuantity = 4,
+            AvailableQuantity = 4,
+            StorageLocationEntity = location
+        });
+
+        await db.Context.SaveChangesAsync();
+
+        // Verfolgte Entitäten entfernen und nur das Regalfach laden
+        db.Context.ChangeTracker.Clear();
+
+        var savedLocation = await db.Context.StorageLocations
+            .SingleAsync();
+
+        db.Context.StorageLocations.Remove(savedLocation);
+
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() =>
+            db.Context.SaveChangesAsync());
+
+        Assert.Contains(
+            "FOREIGN KEY constraint failed",
+            exception.InnerException?.Message ?? string.Empty);
+
+        db.Context.ChangeTracker.Clear();
+
+        Assert.Single(await db.Context.StorageLocations.ToListAsync());
+        Assert.Single(await db.Context.Skates.ToListAsync());
+    }
 }

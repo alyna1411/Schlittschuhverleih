@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using backend.Application.DTOs.Skates;
 using Microsoft.AspNetCore.Mvc;
+using backend.Application.DTOs.Rentals;
+using backend.Application.DTOs.Storage;
 using Xunit;
 
 namespace Backend.Tests.IntegrationTests;
@@ -611,6 +613,151 @@ public class SkateApiTests
         Assert.Equal(
             "Schlittschuh-ID #99999 existiert nicht.",
             problem.Detail);
+    }
+
+    // Vollständig verfügbaren Bestand über die API löschen
+    [Fact]
+    public async Task Delete_ShouldRemoveSkateAndReleaseCapacity()
+    {
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var created = await CreateTestSkateAsync(client);
+
+        // Bestand über den DELETE-Endpunkt löschen
+        var response = await client.DeleteAsync(
+            $"/api/skates/{created.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync());
+
+        // Bestand erneut über die API abrufen
+        var getResponse = await client.GetAsync("/api/skates");
+
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+
+        var skates = await getResponse.Content
+            .ReadFromJsonAsync<List<SkateResponseDto>>();
+
+        Assert.NotNull(skates);
+        Assert.Empty(skates);
+
+        // Freigegebene Lagerkapazität überprüfen
+        var storageResponse = await client.GetAsync("/api/storage");
+
+        Assert.Equal(HttpStatusCode.OK, storageResponse.StatusCode);
+
+        var locations = await storageResponse.Content
+            .ReadFromJsonAsync<List<StorageLocationResponseDto>>();
+
+        Assert.NotNull(locations);
+
+        var location = Assert.Single(
+            locations, r => r.Code == created.StorageLocation);
+
+        Assert.Equal(0, location.OccupiedPairs);
+        Assert.Equal(10, location.FreeCapacity);
+
+        // Erneute Löschung desselben Bestands ablehnen
+        var repeatedResponse = await client.DeleteAsync(
+            $"/api/skates/{created.Id}");
+
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            repeatedResponse.StatusCode);
+
+        var problem = await repeatedResponse.Content
+            .ReadFromJsonAsync<ProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(404, problem.Status);
+        Assert.Equal("Schlittschuhe nicht gefunden", problem.Title);
+        Assert.Equal(
+            $"Schlittschuh-ID #{created.Id} existiert nicht.",
+            problem.Detail);
+    }
+
+    // Löschung bei ausgeliehenen Paaren über die API verhindern
+    [Fact]
+    public async Task Delete_ShouldRejectSkateWithActiveRental()
+    {
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var created = await CreateTestSkateAsync(client);
+
+        // Aktive Ausleihe über den regulären API-Endpunkt erstellen
+        var rentalResponse = await client.PostAsJsonAsync(
+            "/api/rentals",
+            new CreateRentalDto
+            {
+                SkateId = created.Id
+            });
+
+        Assert.Equal(
+            HttpStatusCode.Created,
+            rentalResponse.StatusCode);
+
+        var rental = await rentalResponse.Content
+            .ReadFromJsonAsync<RentalResponseDto>();
+
+        Assert.NotNull(rental);
+
+        // Löschung trotz aktiver Ausleihe versuchen
+        var response = await client.DeleteAsync(
+            $"/api/skates/{created.Id}");
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+
+        var problem = await response.Content
+            .ReadFromJsonAsync<ProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(409, problem.Status);
+        Assert.Equal("Konflikt bei der Verarbeitung", problem.Title);
+        Assert.Equal($"/api/skates/{created.Id}", problem.Instance);
+        Assert.True(problem.Extensions.ContainsKey("traceId"));
+        Assert.Equal(
+            "application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(
+            "Schlittschuhe können nur gelöscht werden, " +
+            "wenn alle Paare verfügbar sind.",
+            problem.Detail);
+
+        // Unveränderten Bestand überprüfen
+        var getResponse = await client.GetAsync("/api/skates");
+
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+
+        var skates = await getResponse.Content
+            .ReadFromJsonAsync<List<SkateResponseDto>>();
+
+        Assert.NotNull(skates);
+
+        var saved = Assert.Single(skates);
+
+        Assert.Equal(created.Id, saved.Id);
+        Assert.Equal(created.TotalQuantity, saved.TotalQuantity);
+        Assert.Equal(
+            created.AvailableQuantity - 1,
+            saved.AvailableQuantity);
+
+        // Aktive Ausleihe muss weiterhin vorhanden sein
+        var rentalsResponse = await client.GetAsync("/api/rentals");
+
+        Assert.Equal(HttpStatusCode.OK, rentalsResponse.StatusCode);
+
+        var rentals = await rentalsResponse.Content
+            .ReadFromJsonAsync<List<RentalResponseDto>>();
+
+        Assert.NotNull(rentals);
+
+        var savedRental = Assert.Single(rentals);
+
+        Assert.Equal(rental.Id, savedRental.Id);
+        Assert.Equal(created.Id, savedRental.SkateId);
+        Assert.Equal(rental.ReturnCode, savedRental.ReturnCode);
     }
 
     // Vorhandenen Schlittschuhbestand für Bestandsänderungstests erstellen

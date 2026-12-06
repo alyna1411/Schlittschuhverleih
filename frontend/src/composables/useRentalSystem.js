@@ -1,7 +1,7 @@
 import { computed, inject, ref, watch } from 'vue'
 import {
   getAllSkates, createSkate, updateSkateQuantity,
-  updateSkateStorage,
+  updateSkateStorage, deleteSkate as apiDeleteSkate,
 } from '../services/skateApi'
 import {
   getAllRentals, createRental, returnSkate as apiReturnSkate,
@@ -264,6 +264,15 @@ export function createRentalSystem() {
     )
   }
 
+  // Bestand löschen und Bestands- sowie Lagerdaten aktualisieren
+  function deleteSkate(id) {
+    return runAction(
+      () => apiDeleteSkate(id),
+      [loadSkates, loadStorage],
+      `Bestand #${id} erfolgreich gelöscht!`,
+    )
+  }
+
   // Rückgabecode der letzten erfolgreichen Ausleihe in die Zwischenablage kopieren
   async function copyRentalCode() {
     if (!lastRentalCode.value) return
@@ -286,6 +295,6 @@ export function createRentalSystem() {
     beginStorageSelection, chooseStorageLocation, cancelStorageSelection, clearSelectedStorageLocation,
     totalPairs, availablePairs, rentedPairs, shelfCapacity,
     closeToast, loadAll, addSkate, rentSkate, returnRental, closeCompletedReturn,
-    updateQuantity, updateStorageLocation, copyRentalCode,
+    updateQuantity, updateStorageLocation, deleteSkate, copyRentalCode,
   }
 }

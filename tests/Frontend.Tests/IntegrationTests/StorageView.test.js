@@ -27,6 +27,7 @@ vi.mock('../../../frontend/src/services/skateApi.js', () => ({
   createSkate: vi.fn(),
   updateSkateQuantity: vi.fn(),
   updateSkateStorage: vi.fn(),
+  deleteSkate: vi.fn(),
 }))
 
 vi.mock('../../../frontend/src/services/rentalApi.js', () => ({

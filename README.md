@@ -13,7 +13,7 @@ Trennung der Verantwortlichkeiten.
 ## 🚀 Funktionen
 
 
-### Schlittschuhverwaltung (teilweise implementiert)
+### Schlittschuhverwaltung
 
 - Erfassung und Anzeige von Schlittschuhbeständen
 - Übersicht der Gesamtbestände und verfügbaren Schlittschuhe

@@ -28,3 +28,10 @@ export function updateSkateStorage(id, data) {
     body: JSON.stringify(data),
   })
 }
+
+// Schlittschuhe aus dem Bestand löschen
+export function deleteSkate(id) {
+  return apiRequest(`/skates/${id}`, {
+    method: 'DELETE',
+  })
+}

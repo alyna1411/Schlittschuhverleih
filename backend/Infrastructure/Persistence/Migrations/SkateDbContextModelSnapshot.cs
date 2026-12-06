@@ -41,7 +41,10 @@ namespace backend.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("SkateId");
 
-                    b.ToTable("Rentals", (string)null);
+                    b.ToTable("Rentals", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Rentals_ReturnCode", "\"ReturnCode\" GLOB '[A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9]-[A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9]'");
+                        });
                 });
 
             modelBuilder.Entity("backend.Domain.Entities.Skate", b =>
@@ -81,7 +84,14 @@ namespace backend.Infrastructure.Persistence.Migrations
                     b.HasIndex("Type", "Category", "Color", "Size", "StorageLocationId")
                         .IsUnique();
 
-                    b.ToTable("Skates", (string)null);
+                    b.ToTable("Skates", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Skates_Combination", "((\"Type\" = 'Eiskunstlauf' AND ((\"Category\" = 'Damen' AND \"Color\" = 'Weiß') OR (\"Category\" = 'Herren' AND \"Color\" = 'Schwarz') OR (\"Category\" = 'Kinder' AND \"Color\" IN ('Weiß', 'Schwarz')))) OR (\"Type\" = 'Eishockey' AND \"Category\" IN ('Damen', 'Herren', 'Kinder') AND \"Color\" = 'Rot') OR (\"Type\" = 'Freizeit' AND \"Category\" = 'Unisex' AND \"Color\" = 'Blau'))");
+
+                            t.HasCheckConstraint("CK_Skates_Quantities", "\"TotalQuantity\" >= 1 AND \"AvailableQuantity\" >= 0 AND \"AvailableQuantity\" <= \"TotalQuantity\"");
+
+                            t.HasCheckConstraint("CK_Skates_Size", "\"Size\" BETWEEN 20 AND 55");
+                        });
                 });
 
             modelBuilder.Entity("backend.Domain.Entities.StorageLocation", b =>
@@ -106,6 +116,8 @@ namespace backend.Infrastructure.Persistence.Migrations
 
                     b.ToTable("StorageLocations", t =>
                         {
+                            t.HasCheckConstraint("CK_StorageLocations_Code", "\"Code\" GLOB '[ABC][1-3].[1-3]'");
+
                             t.HasCheckConstraint("CK_StorageLocations_MaxCapacity", "\"MaxCapacity\" >= 1");
                         });
                 });

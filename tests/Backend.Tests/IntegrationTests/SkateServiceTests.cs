@@ -836,6 +836,340 @@ public class SkateServiceTests
         await AssertStorageOccupancyAsync(database, 10, 0);
     }
 
+    // Vollständig verfügbaren Bestand löschen und Lagerkapazität freigeben
+    [Fact]
+    public async Task DeleteAsync_ShouldRemoveSkate()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareQuantityTestAsync(database, 5);
+
+        var service = TestServiceFactory.CreateSkateService(
+            database.Context);
+
+        // Bestand über den Service löschen
+        bool result = await service.DeleteAsync(id);
+
+        Assert.True(result);
+
+        database.Context.ChangeTracker.Clear();
+
+        // Gelöschter Bestand darf nicht mehr existieren
+        Assert.False(await database.Context.Skates
+            .AnyAsync(s => s.Id == id));
+
+        // Weiterer Bestand und Regalfach müssen erhalten bleiben
+        var remaining = await database.Context.Skates
+            .AsNoTracking()
+            .SingleAsync();
+
+        Assert.Equal(2, remaining.TotalQuantity);
+        Assert.Equal(2, remaining.AvailableQuantity);
+
+        Assert.Single(await database.Context.StorageLocations
+            .ToListAsync());
+
+        // Freigegebene Lagerkapazität über den StorageService überprüfen
+        var storageService = TestServiceFactory.CreateStorageService(
+            database.Context);
+
+        var location = Assert.Single(await storageService.GetAllAsync());
+
+        Assert.Equal("A1.1", location.Code);
+        Assert.Equal(2, location.OccupiedPairs);
+        Assert.Equal(8, location.FreeCapacity);
+    }
+
+    // Bei einer unbekannten Bestands-ID keine Löschung durchführen
+    [Fact]
+    public async Task DeleteAsync_ShouldReturnFalseForUnknownId()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        await PrepareQuantityTestAsync(database, 5);
+
+        var service = TestServiceFactory.CreateSkateService(
+            database.Context);
+
+        bool result = await service.DeleteAsync(99999);
+
+        Assert.False(result);
+        Assert.Equal(2, await database.Context.Skates.CountAsync());
+    }
+
+    // Löschung bei nicht vollständig verfügbarem Bestand verhindern
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    public async Task DeleteAsync_ShouldRejectUnavailableSkate(
+        int available)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareQuantityTestAsync(database, available);
+
+        var service = TestServiceFactory.CreateSkateService(
+            database.Context);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
+            service.DeleteAsync(id));
+
+        Assert.Equal(
+            "Schlittschuhe können nur gelöscht werden, " +
+            "wenn alle Paare verfügbar sind.",
+            exception.Message);
+
+        database.Context.ChangeTracker.Clear();
+
+        // Unveränderten Datenbankbestand überprüfen
+        var saved = await database.Context.Skates
+            .AsNoTracking()
+            .SingleAsync(s => s.Id == id);
+
+        Assert.Equal(5, saved.TotalQuantity);
+        Assert.Equal(available, saved.AvailableQuantity);
+        Assert.Equal(2, await database.Context.Skates.CountAsync());
+    }
+
+    // Löschung bei aktiver Ausleihe trotz vollständiger Verfügbarkeit verhindern
+    [Fact]
+    public async Task DeleteAsync_ShouldRejectActiveRentals()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareQuantityTestAsync(database, 5);
+
+        // Inkonsistenten Zustand mit vollständig verfügbarem Bestand
+        // und einer weiterhin aktiven Ausleihe erzeugen
+        database.Context.Rentals.Add(new Rental
+        {
+            SkateId = id,
+            RentedAt = DateTime.UtcNow,
+            ReturnCode = "ABCD-EFGH"
+        });
+
+        await database.Context.SaveChangesAsync();
+
+        database.Context.ChangeTracker.Clear();
+
+        var service = TestServiceFactory.CreateSkateService(
+            database.Context);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
+            service.DeleteAsync(id));
+
+        Assert.Equal(
+            "Schlittschuhe können nicht gelöscht werden, " +
+            "solange noch aktive Ausleihen vorhanden sind.",
+            exception.Message);
+
+        database.Context.ChangeTracker.Clear();
+
+        // Bestand und aktive Ausleihe müssen erhalten bleiben
+        var saved = await database.Context.Skates
+            .AsNoTracking()
+            .SingleAsync(s => s.Id == id);
+
+        Assert.Equal(5, saved.TotalQuantity);
+        Assert.Equal(5, saved.AvailableQuantity);
+
+        var rental = await database.Context.Rentals
+            .AsNoTracking()
+            .SingleAsync();
+
+        Assert.Equal(id, rental.SkateId);
+        Assert.Equal("ABCD-EFGH", rental.ReturnCode);
+    }
+
+    // Ungültige Bestandsmengen durch den Check Constraint verhindern
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(5, -1)]
+    [InlineData(5, 6)]
+    public async Task Database_ShouldRejectInvalidQuantities(
+        int total,
+        int available)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareQuantityTestAsync(database, 5);
+
+        var skate = await database.Context.Skates
+            .SingleAsync(s => s.Id == id);
+
+        // Fachliche Validierung bewusst umgehen
+        skate.TotalQuantity = total;
+        skate.AvailableQuantity = available;
+
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() =>
+            database.Context.SaveChangesAsync());
+
+        Assert.Contains(
+            "CK_Skates_Quantities",
+            exception.InnerException?.Message ?? string.Empty);
+
+        database.Context.ChangeTracker.Clear();
+
+        // Ursprüngliche Bestandsmengen müssen erhalten bleiben
+        var saved = await database.Context.Skates
+            .AsNoTracking()
+            .SingleAsync(s => s.Id == id);
+
+        Assert.Equal(5, saved.TotalQuantity);
+        Assert.Equal(5, saved.AvailableQuantity);
+    }
+
+    // Unzulässige Schuhgrößen auf Datenbankebene verhindern
+    [Theory]
+    [InlineData(19)]
+    [InlineData(56)]
+    public async Task Database_ShouldRejectInvalidSize(int size)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareQuantityTestAsync(database, 5);
+
+        var skate = await database.Context.Skates
+            .SingleAsync(s => s.Id == id);
+
+        skate.Size = size;
+
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() =>
+            database.Context.SaveChangesAsync());
+
+        Assert.Contains(
+            "CK_Skates_Size",
+            exception.InnerException?.Message ?? string.Empty);
+
+        database.Context.ChangeTracker.Clear();
+
+        var saved = await database.Context.Skates
+            .AsNoTracking()
+            .SingleAsync(s => s.Id == id);
+
+        Assert.Equal(38, saved.Size);
+    }
+
+    // Ungültige Modellkombinationen auf Datenbankebene verhindern
+    [Theory]
+    [InlineData("Eiskunstlauf", "Damen", "Schwarz")]
+    [InlineData("Eiskunstlauf", "Herren", "Weiß")]
+    [InlineData("Eiskunstlauf", "Kinder", "Rot")]
+    [InlineData("Eishockey", "Unisex", "Rot")]
+    [InlineData("Eishockey", "Herren", "Blau")]
+    [InlineData("Freizeit", "Damen", "Blau")]
+    [InlineData("Freizeit", "Unisex", "Rot")]
+    [InlineData("Unbekannt", "Unisex", "Blau")]
+    public async Task Database_ShouldRejectInvalidCombination(
+        string type,
+        string category,
+        string color)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareQuantityTestAsync(database, 5);
+
+        var skate = await database.Context.Skates
+            .SingleAsync(s => s.Id == id);
+
+        skate.Type = type;
+        skate.Category = category;
+        skate.Color = color;
+
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() =>
+            database.Context.SaveChangesAsync());
+
+        Assert.Contains(
+            "CK_Skates_Combination",
+            exception.InnerException?.Message ?? string.Empty);
+
+        database.Context.ChangeTracker.Clear();
+
+        var saved = await database.Context.Skates
+            .AsNoTracking()
+            .SingleAsync(s => s.Id == id);
+
+        Assert.Equal("Eiskunstlauf", saved.Type);
+        Assert.Equal("Damen", saved.Category);
+        Assert.Equal("Weiß", saved.Color);
+    }
+
+    // Doppelte Bestandspositionen durch den Datenbankindex verhindern
+    [Fact]
+    public async Task Database_ShouldRejectDuplicateSkate()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareQuantityTestAsync(database, 5);
+
+        var original = await database.Context.Skates
+            .AsNoTracking()
+            .SingleAsync(s => s.Id == id);
+
+        database.Context.Skates.Add(new Skate
+        {
+            Type = original.Type,
+            Category = original.Category,
+            Color = original.Color,
+            Size = original.Size,
+            TotalQuantity = 1,
+            AvailableQuantity = 1,
+            StorageLocationId = original.StorageLocationId
+        });
+
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() =>
+            database.Context.SaveChangesAsync());
+
+        Assert.Contains(
+            "UNIQUE constraint failed",
+            exception.InnerException?.Message ?? string.Empty);
+
+        database.Context.ChangeTracker.Clear();
+
+        Assert.Equal(2, await database.Context.Skates.CountAsync());
+    }
+
+    // Direkte Löschung eines Bestands mit aktiver Ausleihe verhindern
+    [Fact]
+    public async Task Database_ShouldRejectSkateDeletionWithActiveRental()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int id = await PrepareQuantityTestAsync(database, 4);
+
+        database.Context.Rentals.Add(new Rental
+        {
+            SkateId = id,
+            RentedAt = DateTime.UtcNow,
+            ReturnCode = "ABCD-EFGH"
+        });
+
+        await database.Context.SaveChangesAsync();
+
+        // Navigationseigenschaften und verfolgte Entitäten entfernen
+        database.Context.ChangeTracker.Clear();
+
+        var skate = await database.Context.Skates
+            .SingleAsync(s => s.Id == id);
+
+        // Löschprüfung des Application-Service bewusst umgehen
+        database.Context.Skates.Remove(skate);
+
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() =>
+            database.Context.SaveChangesAsync());
+
+        Assert.Contains(
+            "FOREIGN KEY constraint failed",
+            exception.InnerException?.Message ?? string.Empty);
+
+        database.Context.ChangeTracker.Clear();
+
+        Assert.True(await database.Context.Skates
+            .AnyAsync(s => s.Id == id));
+
+        Assert.Single(await database.Context.Rentals.ToListAsync());
+    }
+
     // Gemeinsame Testdaten für Lagerortwechsel vorbereiten
     private static async Task<int> PrepareStorageTestAsync(
         TestDatabase database,

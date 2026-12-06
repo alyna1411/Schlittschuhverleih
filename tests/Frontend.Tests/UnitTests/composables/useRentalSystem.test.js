@@ -7,6 +7,7 @@ import {
   createSkate,
   updateSkateQuantity,
   updateSkateStorage,
+  deleteSkate,
 } from '../../../../frontend/src/services/skateApi.js'
 import {
   getAllRentals,
@@ -24,6 +25,7 @@ vi.mock('../../../../frontend/src/services/skateApi.js', () => ({
   createSkate: vi.fn(),
   updateSkateQuantity: vi.fn(),
   updateSkateStorage: vi.fn(),
+  deleteSkate: vi.fn(),
 }))
 
 vi.mock('../../../../frontend/src/services/rentalApi.js', () => ({
@@ -40,6 +42,7 @@ beforeEach(() => {
   getAllStorageLocations.mockResolvedValue([])
   getAllSkates.mockResolvedValue([])
   getAllRentals.mockResolvedValue([])
+  deleteSkate.mockResolvedValue(null)
 
   scope = effectScope()
   system = scope.run(() => createRentalSystem())
@@ -1170,6 +1173,118 @@ describe('useRentalSystem', () => {
 
     // Bisherige Lagerdaten bei fehlgeschlagenem Abruf erhalten
     expect(system.storageLocations.value).toEqual(locations)
+  })
+
+  // Erfolgreiche Löschung und Aktualisierung der betroffenen Anwendungsdaten prüfen
+  it('löscht einen Schlittschuhbestand erfolgreich', async () => {
+    system.skates.value = skates
+    system.storageLocations.value = locations
+
+    const remainingSkates = skates.filter(skate => skate.id !== 1)
+
+    const updatedLocations = locations.map(location =>
+      location.code === 'A1.1'
+        ? { ...location, occupiedPairs: 0, freeCapacity: 10 }
+        : location
+    )
+
+    deleteSkate.mockResolvedValue(null)
+    getAllSkates.mockResolvedValue(remainingSkates)
+    getAllStorageLocations.mockResolvedValue(updatedLocations)
+
+    const result = await system.deleteSkate(1)
+
+    expect(result).toEqual({ ok: true, result: null })
+
+    // Ausschließlich die betroffenen API-Endpunkte aufrufen
+    expect(deleteSkate).toHaveBeenCalledOnce()
+    expect(deleteSkate).toHaveBeenCalledWith(1)
+    expect(getAllSkates).toHaveBeenCalledOnce()
+    expect(getAllStorageLocations).toHaveBeenCalledOnce()
+    expect(getAllRentals).not.toHaveBeenCalled()
+
+    // Aktualisierte Bestandsdaten und Kennzahlen überprüfen
+    expect(system.skates.value).toEqual(remainingSkates)
+    expect(system.storageLocations.value).toEqual(updatedLocations)
+
+    expect(system.totalPairs.value).toBe(7)
+    expect(system.availablePairs.value).toBe(7)
+    expect(system.rentedPairs.value).toBe(0)
+
+    expect(system.success.value)
+      .toBe('Bestand #1 erfolgreich gelöscht!')
+
+    expect(system.error.value).toBe('')
+  })
+
+  // Unveränderten Anwendungszustand nach abgelehnter Löschung überprüfen
+  it('behandelt Fehler bei einer Bestandslöschung', async () => {
+    system.skates.value = skates
+    system.storageLocations.value = locations
+
+    const message =
+      'Schlittschuhe können nur gelöscht werden, wenn alle Paare verfügbar sind.'
+
+    deleteSkate.mockRejectedValue(new Error(message))
+
+    const result = await system.deleteSkate(1)
+
+    expect(result).toEqual({ ok: false, result: null })
+
+    expect(deleteSkate).toHaveBeenCalledOnce()
+    expect(deleteSkate).toHaveBeenCalledWith(1)
+
+    // Nach abgelehnter Löschung keine Datenaktualisierung durchführen
+    expect(getAllSkates).not.toHaveBeenCalled()
+    expect(getAllStorageLocations).not.toHaveBeenCalled()
+    expect(getAllRentals).not.toHaveBeenCalled()
+
+    expect(system.skates.value).toEqual(skates)
+    expect(system.storageLocations.value).toEqual(locations)
+
+    expect(system.totalPairs.value).toBe(10)
+    expect(system.availablePairs.value).toBe(10)
+
+    expect(system.error.value).toBe(message)
+    expect(system.success.value).toBe('')
+  })
+
+  // Erfolgreiche Löschung trotz fehlgeschlagener Datenaktualisierung erhalten
+  it('unterscheidet erfolgreiche Löschung und fehlgeschlagene Datenaktualisierung', async () => {
+    system.skates.value = skates
+    system.storageLocations.value = locations
+
+    const remainingSkates = skates.filter(skate => skate.id !== 1)
+
+    deleteSkate.mockResolvedValue(null)
+    getAllSkates.mockResolvedValue(remainingSkates)
+
+    getAllStorageLocations.mockRejectedValue(
+      new Error('Lagerdaten konnten nicht geladen werden.')
+    )
+
+    const result = await system.deleteSkate(1)
+
+    expect(result).toEqual({ ok: true, result: null })
+
+    expect(deleteSkate).toHaveBeenCalledOnce()
+    expect(getAllSkates).toHaveBeenCalledOnce()
+    expect(getAllStorageLocations).toHaveBeenCalledOnce()
+    expect(getAllRentals).not.toHaveBeenCalled()
+
+    // Erfolgreich aktualisierte Bestandsdaten übernehmen
+    expect(system.skates.value).toEqual(remainingSkates)
+
+    // Bisherige Lagerdaten bei fehlgeschlagenem Abruf erhalten
+    expect(system.storageLocations.value).toEqual(locations)
+
+    expect(system.success.value)
+      .toBe('Bestand #1 erfolgreich gelöscht!')
+
+    expect(system.error.value).toBe(
+      'Speichern erfolgreich, aber die Anzeige konnte nicht aktualisiert werden: ' +
+      'Lagerdaten konnten nicht geladen werden.'
+    )
   })
 
   // Rückgabecode erfolgreich in die Zwischenablage kopieren

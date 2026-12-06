@@ -1,11 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { apiRequest } from '../../../../frontend/src/services/httpClient.js'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
   getAllSkates,
   createSkate,
   updateSkateQuantity,
   updateSkateStorage,
+  deleteSkate,
 } from '../../../../frontend/src/services/skateApi.js'
+import { apiRequest } from '../../../../frontend/src/services/httpClient.js'
 
 // Zentralen HTTP-Client durch einen Mock ersetzen
 vi.mock('../../../../frontend/src/services/httpClient.js', () => ({
@@ -207,5 +208,29 @@ describe('skateApi', () => {
     apiRequest.mockRejectedValue(new Error(message))
 
     await expect(updateSkateStorage(1, data)).rejects.toThrow(message)
+  })
+
+  // Schlittschuhbestand mittels DELETE ohne Anfrageinhalt löschen
+  it('löscht einen Schlittschuhbestand', async () => {
+    apiRequest.mockResolvedValue(null)
+
+    const result = await deleteSkate(1)
+
+    expect(apiRequest).toHaveBeenCalledOnce()
+    expect(apiRequest).toHaveBeenCalledWith('/skates/1', {
+      method: 'DELETE',
+    })
+
+    expect(result).toBeNull()
+  })
+
+  // Fachliche Fehlermeldung bei unzulässiger Löschung weitergeben
+  it('gibt Fehler bei einer Bestandslöschung weiter', async () => {
+    const message =
+      'Schlittschuhe können nur gelöscht werden, wenn alle Paare verfügbar sind.'
+
+    apiRequest.mockRejectedValue(new Error(message))
+
+    await expect(deleteSkate(1)).rejects.toThrow(message)
   })
 })

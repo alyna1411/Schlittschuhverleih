@@ -19,6 +19,7 @@ public static class TestServiceFactory
         return new SkateService(
             new SkateRepository(db),
             new StorageRepository(db),
+            new RentalRepository(db),
             new UnitOfWork(db));
     }
 

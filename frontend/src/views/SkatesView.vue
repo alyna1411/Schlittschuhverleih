@@ -10,18 +10,29 @@ import { useRentalSystem } from '../composables/useRentalSystem'
 const system = useRentalSystem()
 const router = useRouter()
 
-// Referenzen auf Formular, Bestandstabelle und Ausleihdialog
+// Referenzen auf Formular, Bestandstabelle und modale Dialoge
 const skateForm = ref(null)
 const inventory = ref(null)
 const rentalDialog = ref(null)
+const deleteDialog = ref(null)
 
 // Gemeinsamer Zustand für laufende Speichervorgänge
 const isSubmitting = ref(false)
+
+// Lokaler Auswahlzustand für die Bestandslöschung
+const selectedDeleteSkateId = ref(null)
 
 // Aktuell zur Ausleihe ausgewählten Bestand ermitteln
 const selectedRentalSkate = computed(() =>
   system.skates.value.find(
     skate => skate.id === system.selectedSkateId.value,
+  )
+)
+
+// Aktuell zur Löschung ausgewählten Bestand ermitteln
+const selectedDeleteSkate = computed(() =>
+  system.skates.value.find(
+    skate => skate.id === selectedDeleteSkateId.value,
   )
 )
 
@@ -74,7 +85,11 @@ async function openInventoryStoragePicker(skate) {
 
 // Verfügbaren Bestand auswählen und Ausleihformular öffnen
 async function openRentalForm(id) {
-  if (isSubmitting.value || rentalDialog.value?.open) return
+  if (
+    isSubmitting.value ||
+    rentalDialog.value?.open ||
+    deleteDialog.value?.open
+  ) return
 
   const skate = system.skates.value.find(item => item.id === id)
 
@@ -134,8 +149,73 @@ function resetRentalSelection() {
   system.selectedSkateId.value = null
 }
 
+// Vollständig verfügbaren Bestand auswählen und Löschdialog öffnen
+async function openDeleteDialog(id) {
+  if (
+    isSubmitting.value ||
+    deleteDialog.value?.open ||
+    rentalDialog.value?.open
+  ) return
+
+  const skate = system.skates.value.find(item => item.id === id)
+
+  if (
+    !skate ||
+    skate.availableQuantity !== skate.totalQuantity
+  ) return
+
+  // Bestehende Meldungen zurücksetzen und Bestand auswählen
+  system.closeToast()
+  selectedDeleteSkateId.value = id
+
+  // Dialog erst nach Aktualisierung der Bestandsinformationen öffnen
+  await nextTick()
+  deleteDialog.value?.showModal()
+}
+
+// Bestätigte Bestandslöschung durchführen
+async function deleteSkate() {
+  const skate = selectedDeleteSkate.value
+
+  if (
+    isSubmitting.value ||
+    !deleteDialog.value?.open ||
+    !skate ||
+    skate.availableQuantity !== skate.totalQuantity
+  ) return
+
+  isSubmitting.value = true
+
+  try {
+    const result = await system.deleteSkate(skate.id)
+
+    // Dialog nur nach erfolgreicher Löschung schließen
+    if (result.ok) {
+      deleteDialog.value?.close()
+
+      // Fokus nach Entfernung des Tabellenbuttons zur Bestandsübersicht zurückführen
+      await nextTick()
+      inventory.value?.focus()
+    }
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+// Löschdialog schließen, sofern keine Anfrage läuft
+function closeDeleteDialog() {
+  if (isSubmitting.value) return
+
+  deleteDialog.value?.close()
+}
+
+// Auswahlzustand nach dem Schließen des Löschdialogs zurücksetzen
+function resetDeleteSelection() {
+  selectedDeleteSkateId.value = null
+}
+
 // Schließen über die Escape-Taste während eines Speichervorgangs verhindern
-function handleRentalCancel(event) {
+function handleDialogCancel(event) {
   if (isSubmitting.value) {
     event.preventDefault()
   }
@@ -156,7 +236,7 @@ function showInventory() {
     <h1>Schlittschuhbestand</h1>
     <p>
       Schlittschuhe hinzufügen, Bestandsmengen ändern,
-      Lagerorte wechseln und Schlittschuhe ausleihen
+      Lagerorte wechseln, Schlittschuhe ausleihen und Bestände löschen
     </p>
   </header>
 
@@ -213,6 +293,7 @@ function showInventory() {
     id="bestand"
     ref="inventory"
     class="panel"
+    tabindex="-1"
   >
     <div class="panel-header">
       <h2>Schlittschuhbestand</h2>
@@ -225,6 +306,7 @@ function showInventory() {
         @update-quantity="updateQuantity"
         @choose-storage-for-skate="openInventoryStoragePicker"
         @choose-skate-for-rental="openRentalForm"
+        @choose-skate-for-deletion="openDeleteDialog"
       />
     </div>
   </section>
@@ -234,7 +316,7 @@ function showInventory() {
     ref="rentalDialog"
     class="rental-dialog"
     aria-labelledby="rental-dialog-title"
-    @cancel="handleRentalCancel"
+    @cancel="handleDialogCancel"
     @close="resetRentalSelection"
   >
     <h2 id="rental-dialog-title">
@@ -261,6 +343,82 @@ function showInventory() {
     <p
       v-if="system.error.value"
       class="rental-dialog-error"
+      role="alert"
+    >
+      {{ system.error.value }}
+    </p>
+  </dialog>
+
+  <!-- Dialog zur Bestätigung einer vollständigen Bestandslöschung -->
+  <dialog
+    ref="deleteDialog"
+    class="delete-dialog"
+    aria-labelledby="delete-dialog-title"
+    aria-describedby="delete-dialog-description"
+    @cancel="handleDialogCancel"
+    @close="resetDeleteSelection"
+  >
+    <h2 id="delete-dialog-title">
+      Schlittschuhe löschen?
+    </h2>
+
+    <div class="delete-dialog-content">
+      <!-- Informationen zum ausgewählten Schlittschuhbestand -->
+      <div
+        v-if="selectedDeleteSkate"
+        class="delete-skate-details"
+      >
+        <strong>Bestand #{{ selectedDeleteSkate.id }}</strong>
+
+        <p>
+          {{ selectedDeleteSkate.type }} ·
+          {{ selectedDeleteSkate.category }} ·
+          {{ selectedDeleteSkate.color }}
+        </p>
+
+        <p>Größe: {{ selectedDeleteSkate.size }}</p>
+        <p>Regalfach: {{ selectedDeleteSkate.storageLocation }}</p>
+        <p>
+          Gesamtbestand: {{ selectedDeleteSkate.totalQuantity }}
+          {{ selectedDeleteSkate.totalQuantity === 1 ? 'Paar' : 'Paare' }}
+        </p>
+      </div>
+
+      <!-- Auf die Folgen der vollständigen Löschung hinweisen -->
+      <p id="delete-dialog-description" class="delete-dialog-warning">
+        Dieser Bestand wird vollständig gelöscht.
+        Die belegte Lagerkapazität wird wieder freigegeben.
+        Die Löschung kann nicht rückgängig gemacht werden.
+      </p>
+
+      <button
+        type="button"
+        class="btn btn-danger btn-full"
+        :disabled="
+          isSubmitting ||
+          !selectedDeleteSkate ||
+          selectedDeleteSkate.availableQuantity !== selectedDeleteSkate.totalQuantity
+        "
+        @click="deleteSkate"
+      >
+        {{ isSubmitting ? 'Wird gelöscht …' : 'Bestand löschen' }}
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-secondary btn-full"
+        :disabled="isSubmitting"
+        autofocus
+        @click="closeDeleteDialog"
+      >
+        Abbrechen
+      </button>
+    </div>
+
+    <!-- Fehlgeschlagene Löschvorgänge innerhalb des Dialogs anzeigen -->
+    <p
+      v-if="system.error.value"
+      class="delete-dialog-error"
       role="alert"
     >
       {{ system.error.value }}

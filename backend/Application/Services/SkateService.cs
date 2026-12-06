@@ -10,15 +10,18 @@ public class SkateService
 {
     private readonly ISkateRepository _skateRepository;
     private readonly IStorageRepository _storageRepository;
+    private readonly IRentalRepository _rentalRepository;
     private readonly IUnitOfWork _unitOfWork;
 
     public SkateService(
         ISkateRepository skateRepository,
         IStorageRepository storageRepository,
+        IRentalRepository rentalRepository,
         IUnitOfWork unitOfWork)
     {
         _skateRepository = skateRepository;
         _storageRepository = storageRepository;
+        _rentalRepository = rentalRepository;
         _unitOfWork = unitOfWork;
     }
 
@@ -236,6 +239,48 @@ public class SkateService
         await _unitOfWork.SaveChangesAsync();
 
         return ToResponseDto(skate, targetLocation.Code);
+    }
+
+    // Schlittschuhe aus dem Bestand löschen
+    public async Task<bool> DeleteAsync(int id)
+    {
+        // Transaktion für Löschprüfung und Bestandslöschung starten
+        await using var transaction =
+            await _unitOfWork.BeginTransactionAsync();
+
+        // Vorhandenen Bestand zur Löschung laden
+        var skate = await _skateRepository.GetByIdForUpdateAsync(id);
+
+        if (skate is null)
+            return false;
+
+        // Löschung verhindern, wenn der Bestand nicht vollständig verfügbar ist
+        if (skate.AvailableQuantity != skate.TotalQuantity)
+        {
+            throw new ConflictException(
+                "Schlittschuhe können nur gelöscht werden, " +
+                "wenn alle Paare verfügbar sind.");
+        }
+
+        // Löschung bei bestehenden aktiven Ausleihen verhindern
+        bool hasActiveRentals =
+            await _rentalRepository.HasActiveRentalsForSkateAsync(id);
+
+        if (hasActiveRentals)
+        {
+            throw new ConflictException(
+                "Schlittschuhe können nicht gelöscht werden, " +
+                "solange noch aktive Ausleihen vorhanden sind.");
+        }
+
+        // Bestand zum Löschen vormerken und Änderung speichern
+        _skateRepository.Remove(skate);
+        await _unitOfWork.SaveChangesAsync();
+
+        // Transaktion nach erfolgreicher Löschung abschließen
+        await transaction.CommitAsync();
+
+        return true;
     }
 
     // Prüfen, ob ein Regalfach genügend zusätzliche Paare aufnehmen kann

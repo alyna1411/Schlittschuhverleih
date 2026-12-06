@@ -68,4 +68,10 @@ public class SkateRepository : ISkateRepository
     {
         await _db.Skates.AddAsync(skate);
     }
+
+    // Bestand zum Löschen vormerken
+    public void Remove(Skate skate)
+    {
+        _db.Skates.Remove(skate);
+    }
 }

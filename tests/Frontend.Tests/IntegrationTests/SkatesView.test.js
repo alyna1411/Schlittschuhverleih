@@ -13,6 +13,7 @@ import {
   createSkate,
   updateSkateQuantity,
   updateSkateStorage,
+  deleteSkate,
 } from '../../../frontend/src/services/skateApi.js'
 import {
   getAllRentals,
@@ -32,6 +33,7 @@ vi.mock('../../../frontend/src/services/skateApi.js', () => ({
   createSkate: vi.fn(),
   updateSkateQuantity: vi.fn(),
   updateSkateStorage: vi.fn(),
+  deleteSkate: vi.fn(),
 }))
 
 vi.mock('../../../frontend/src/services/rentalApi.js', () => ({
@@ -262,6 +264,17 @@ async function openRentalDialog(wrapper, id = 1) {
   return wrapper.get('.rental-dialog')
 }
 
+// Löschdialog eines vorhandenen Schlittschuhbestands öffnen
+async function openDeleteDialog(wrapper, id = 1) {
+  await wrapper.get(
+    `button[aria-label="Bestand #${id} löschen"]`
+  ).trigger('click')
+
+  await flushPromises()
+
+  return wrapper.get('.delete-dialog')
+}
+
 // API-Antworten für eine erfolgreiche Ausleihe vorbereiten
 function mockSuccessfulRental() {
   createRental.mockResolvedValue(createdRental)
@@ -462,7 +475,7 @@ describe('SkatesView', () => {
     // Bestandsänderungen und Ausleihen während der Bestandserfassung verhindern
     const actionButtons = wrapper.findAll('.table-actions button')
 
-    expect(actionButtons).toHaveLength(4)
+    expect(actionButtons).toHaveLength(5)
 
     for (const button of actionButtons) {
       expect(button.element.disabled).toBe(true)
@@ -474,6 +487,8 @@ describe('SkatesView', () => {
     expect(updateSkateStorage).not.toHaveBeenCalled()
     expect(createRental).not.toHaveBeenCalled()
     expect(wrapper.get('.rental-dialog').element.open).toBe(false)
+    expect(deleteSkate).not.toHaveBeenCalled()
+    expect(wrapper.get('.delete-dialog').element.open).toBe(false)
     expect(system.selectingStorageLocation.value).toBe(false)
     expect(router.currentRoute.value.path).toBe('/skates')
 
@@ -509,7 +524,7 @@ describe('SkatesView', () => {
     // Bestandsänderungen nach Abschluss der Erfassung wieder ermöglichen
     const updatedActionButtons = wrapper.findAll('.table-actions button')
 
-    expect(updatedActionButtons).toHaveLength(8)
+    expect(updatedActionButtons).toHaveLength(10)
 
     for (const button of updatedActionButtons) {
       expect(button.element.disabled).toBe(false)
@@ -1152,5 +1167,233 @@ describe('SkatesView', () => {
 
     // Navigation darf keine Ausleihe auslösen
     expect(createRental).not.toHaveBeenCalled()
+  })
+
+  // Ausgewählten Bestand im Löschdialog vollständig darstellen
+  it('öffnet den Löschdialog für den ausgewählten Schlittschuhbestand', async () => {
+    const wrapper = mountSkatesView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    const dialog = await openDeleteDialog(wrapper)
+
+    expect(dialog.element.open).toBe(true)
+
+    expect(dialog.get('h2').text())
+      .toBe('Schlittschuhe löschen?')
+
+    const details = dialog.get('.delete-skate-details')
+
+    expect(details.text()).toContain('Bestand #1')
+    expect(details.text()).toContain('Eiskunstlauf')
+    expect(details.text()).toContain('Damen')
+    expect(details.text()).toContain('Weiß')
+    expect(details.text()).toContain('Größe: 38')
+    expect(details.text()).toContain('Regalfach: A1.1')
+    expect(details.text()).toContain('Gesamtbestand: 4')
+
+    expect(dialog.get('.delete-dialog-warning').text())
+      .toContain('Die Löschung kann nicht rückgängig gemacht werden.')
+
+    expect(dialog.get('.btn-danger').element.disabled)
+      .toBe(false)
+
+    expect(dialog.get('.btn-secondary').attributes('autofocus'))
+      .toBeDefined()
+
+    // Öffnen des Dialogs darf noch keine Löschung auslösen
+    expect(deleteSkate).not.toHaveBeenCalled()
+    expect(system.skates.value).toEqual(skates)
+  })
+
+  // Abbruch des Löschdialogs ohne Veränderung der Anwendungsdaten prüfen
+  it('bricht eine Bestandslöschung ohne Datenänderung ab', async () => {
+    const wrapper = mountSkatesView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    const dialog = await openDeleteDialog(wrapper)
+
+    await dialog.get('.btn-secondary').trigger('click')
+    await flushPromises()
+
+    expect(dialog.element.open).toBe(false)
+
+    expect(dialog.find('.delete-skate-details').exists())
+      .toBe(false)
+
+    expect(deleteSkate).not.toHaveBeenCalled()
+
+    expect(system.skates.value).toEqual(skates)
+    expect(system.storageLocations.value).toEqual(locations)
+
+    expect(system.totalPairs.value).toBe(4)
+    expect(system.availablePairs.value).toBe(4)
+
+    // Erneutes Öffnen des Dialogs muss weiterhin möglich sein
+    await openDeleteDialog(wrapper)
+
+    expect(dialog.element.open).toBe(true)
+    expect(deleteSkate).not.toHaveBeenCalled()
+  })
+
+  // Erfolgreiche Löschung und Aktualisierung der Benutzeroberfläche prüfen
+  it('löscht einen Bestand und aktualisiert Kennzahlen sowie Lagerkapazität', async () => {
+    const wrapper = mountSkatesView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    const updatedLocations = locations.map(location =>
+      location.code === 'A1.1'
+        ? { ...location, occupiedPairs: 0, freeCapacity: 10 }
+        : location
+    )
+
+    deleteSkate.mockResolvedValue(null)
+    getAllSkates.mockResolvedValue([])
+    getAllStorageLocations.mockResolvedValue(updatedLocations)
+
+    const dialog = await openDeleteDialog(wrapper)
+
+    await dialog.get('.btn-danger').trigger('click')
+    await flushPromises()
+
+    expect(deleteSkate).toHaveBeenCalledOnce()
+    expect(deleteSkate).toHaveBeenCalledWith(1)
+
+    expect(dialog.element.open).toBe(false)
+
+    expect(wrapper.findAll('tbody tr')).toHaveLength(0)
+
+    expect(wrapper.get('#bestand').text())
+      .toContain('Keine Schlittschuhe vorhanden.')
+
+    const stats = wrapper.findAll('.stat-card strong')
+
+    expect(stats.map(stat => stat.text())).toEqual([
+      '0',
+      '0',
+      '0',
+    ])
+
+    expect(system.storageLocations.value)
+      .toEqual(updatedLocations)
+
+    expect(system.success.value)
+      .toBe('Bestand #1 erfolgreich gelöscht!')
+
+    expect(system.error.value).toBe('')
+  })
+
+  // Fehlgeschlagene Löschung innerhalb des geöffneten Dialogs melden
+  it('zeigt bei einer fehlgeschlagenen Löschung eine Fehlermeldung im Dialog', async () => {
+    const wrapper = mountSkatesView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    const message =
+      'Schlittschuhe können nur gelöscht werden, wenn alle Paare verfügbar sind.'
+
+    deleteSkate.mockRejectedValue(new Error(message))
+
+    const dialog = await openDeleteDialog(wrapper)
+
+    await dialog.get('.btn-danger').trigger('click')
+    await flushPromises()
+
+    expect(deleteSkate).toHaveBeenCalledOnce()
+    expect(dialog.element.open).toBe(true)
+
+    expect(dialog.get('.delete-dialog-error').text())
+      .toBe(message)
+
+    expect(dialog.get('.delete-dialog-error').attributes('role'))
+      .toBe('alert')
+
+    // Bestand und Lagerkapazität müssen unverändert bleiben
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+    expect(system.skates.value).toEqual(skates)
+    expect(system.storageLocations.value).toEqual(locations)
+
+    expect(system.success.value).toBe('')
+
+    // Weitere Benutzerinteraktionen nach Abschluss der Anfrage ermöglichen
+    expect(dialog.get('.btn-danger').element.disabled)
+      .toBe(false)
+
+    expect(dialog.get('.btn-secondary').element.disabled)
+      .toBe(false)
+  })
+
+  // Mehrfachanfragen und vorzeitiges Schließen während einer Löschung verhindern
+  it('verhindert weitere Aktionen während einer laufenden Bestandslöschung', async () => {
+    const wrapper = mountSkatesView()
+
+    await system.loadAll()
+    await wrapper.vm.$nextTick()
+
+    let resolveDeletion
+
+    // Noch nicht abgeschlossene Löschanfrage simulieren
+    deleteSkate.mockImplementation(
+      () => new Promise(resolve => {
+        resolveDeletion = resolve
+      })
+    )
+
+    const dialog = await openDeleteDialog(wrapper)
+
+    await dialog.get('.btn-danger').trigger('click')
+
+    expect(deleteSkate).toHaveBeenCalledOnce()
+
+    expect(dialog.get('.btn-danger').element.disabled)
+      .toBe(true)
+
+    expect(dialog.get('.btn-danger').text())
+      .toBe('Wird gelöscht …')
+
+    expect(dialog.get('.btn-secondary').element.disabled)
+      .toBe(true)
+
+    // Erneute Bestätigung und Abbruch während der Anfrage versuchen
+    await dialog.get('.btn-danger').trigger('click')
+    await dialog.get('.btn-secondary').trigger('click')
+
+    expect(deleteSkate).toHaveBeenCalledOnce()
+    expect(dialog.element.open).toBe(true)
+
+    // Schließen über die Escape-Taste verhindern
+    const cancelEvent = new Event('cancel', {
+      cancelable: true,
+    })
+
+    dialog.element.dispatchEvent(cancelEvent)
+
+    expect(cancelEvent.defaultPrevented).toBe(true)
+
+    // Weitere Bestandsaktionen müssen ebenfalls deaktiviert sein
+    for (const button of wrapper.findAll('.table-actions button')) {
+      expect(button.element.disabled).toBe(true)
+    }
+
+    expect(createSkate).not.toHaveBeenCalled()
+    expect(createRental).not.toHaveBeenCalled()
+    expect(updateSkateQuantity).not.toHaveBeenCalled()
+    expect(updateSkateStorage).not.toHaveBeenCalled()
+
+    // Löschanfrage erfolgreich abschließen
+    getAllSkates.mockResolvedValue([])
+    resolveDeletion(null)
+
+    await flushPromises()
+
+    expect(deleteSkate).toHaveBeenCalledOnce()
+    expect(dialog.element.open).toBe(false)
+    expect(system.skates.value).toEqual([])
   })
 })

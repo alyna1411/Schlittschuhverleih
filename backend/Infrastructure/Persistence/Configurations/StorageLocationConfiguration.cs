@@ -12,10 +12,18 @@ public class StorageLocationConfiguration
         // Primärschlüssel
         builder.HasKey(r => r.Id);
 
-        // Maximale Regalfachkapazität auf Datenbankebene absichern
-        builder.ToTable(t => t.HasCheckConstraint(
-            "CK_StorageLocations_MaxCapacity",
-            "\"MaxCapacity\" >= 1"));
+        builder.ToTable(table =>
+        {
+            // Maximale Regalfachkapazität auf Datenbankebene absichern
+            table.HasCheckConstraint(
+                "CK_StorageLocations_MaxCapacity",
+                "\"MaxCapacity\" >= 1");
+
+            // Zulässiges Regalfachcodeformat auf Datenbankebene absichern
+            table.HasCheckConstraint(
+                "CK_StorageLocations_Code",
+                "\"Code\" GLOB '[ABC][1-3].[1-3]'");
+        });
 
         // Regalfachcode ist verpflichtend
         builder.Property(r => r.Code)

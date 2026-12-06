@@ -473,6 +473,16 @@ select:focus {
   background: #d3d9e1;
 }
 
+/* Rot: Löschaktion */
+.btn-danger {
+  background: #b91c1c;
+  color: white;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #991b1b;
+}
+
 /* Kompakte Buttons */
 .btn-small {
   padding: 7px 10px;
@@ -651,6 +661,17 @@ select:focus {
 /* Aktive primäre Tabellenaktionen beim Überfahren hervorheben */
 .table-actions .btn-primary:hover:not(:disabled) {
   background: #c2dfff;
+}
+
+/* Löschaktionen innerhalb der Bestandstabelle hervorheben */
+.table-actions .btn-danger {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.table-actions .btn-danger:hover:not(:disabled) {
+  background: #fecaca;
 }
 
 /* Verfügbare Schlittschuhpaare hervorheben */
@@ -895,8 +916,9 @@ select:focus {
    13. AUSLEIHE UND RÜCKGABECODE
 ========================================= */
 
-/* Nativer modaler Dialog zur Bestätigung einer Ausleihe */
-.rental-dialog {
+/* Gemeinsames Grundlayout der modalen Aktionsdialoge */
+.rental-dialog,
+.delete-dialog {
   width: 430px;
   max-width: calc(100vw - 32px);
   max-height: calc(100dvh - 32px);
@@ -913,12 +935,14 @@ select:focus {
 }
 
 /* Abgedunkelter Hintergrund des Ausleihdialogs */
-.rental-dialog::backdrop {
+.rental-dialog::backdrop,
+.delete-dialog::backdrop {
   background: rgba(15, 23, 42, 0.55);
 }
 
 /* Überschrift des Ausleihdialogs */
-.rental-dialog h2 {
+.rental-dialog h2,
+.delete-dialog h2 {
   margin: 0 0 18px;
   font-size: 22px;
   color: #172b46;
@@ -928,14 +952,16 @@ select:focus {
 /* Gemeinsamer Aufbau von Ausleihformular und Erfolgsanzeige */
 .rental-form-container,
 .rental-form,
-.rental-success {
+.rental-success,
+.delete-dialog-content {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
 /* Informationen zum ausgewählten Schlittschuhbestand */
-.rental-skate-details {
+.rental-skate-details,
+.delete-skate-details {
   padding: 14px;
 
   background: #f5f8fc;
@@ -946,13 +972,15 @@ select:focus {
   text-align: center;
 }
 
-.rental-skate-details strong {
+.rental-skate-details strong,
+.delete-skate-details strong {
   display: block;
   margin-bottom: 6px;
   font-size: 16px;
 }
 
-.rental-skate-details p {
+.rental-skate-details p,
+.delete-skate-details p {
   margin: 4px 0 0;
   color: #475569;
   font-size: 14px;
@@ -981,7 +1009,8 @@ select:focus {
 
 /* Einheitliche Abstände zwischen den Aktionsbuttons */
 .rental-form .btn-full,
-.rental-success .btn-full {
+.rental-success .btn-full,
+.delete-dialog-content .btn-full {
   margin-top: 0;
 }
 
@@ -1040,8 +1069,17 @@ select:focus {
 }
 
 /* =========================================
-   14. 
+   14. BESTANDSLÖSCHUNG
 ========================================= */
+
+/* Hinweis auf die Folgen einer vollständigen Bestandslöschung */
+.delete-dialog-warning {
+  margin: 0;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
 
 /* =========================================
    15. REGALÜBERSICHT
@@ -1503,12 +1541,14 @@ select:focus {
     letter-spacing: 0.8px;
   }
 
-  /* Ausleihdialog auf kleinen Smartphones kompakter darstellen */
-  .rental-dialog {
+  /* Aktionsdialoge auf kleinen Smartphones kompakter darstellen */
+  .rental-dialog,
+  .delete-dialog {
     padding: 18px;
   }
 
-  .rental-dialog h2 {
+  .rental-dialog h2,
+  .delete-dialog h2 {
     font-size: 20px;
   }
 

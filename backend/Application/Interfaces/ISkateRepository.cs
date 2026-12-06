@@ -25,4 +25,7 @@ public interface ISkateRepository
 
     // Neuen Bestand zur Speicherung vormerken
     Task AddAsync(Skate skate);
+
+    // Bestand zum Löschen vormerken
+    void Remove(Skate skate);
 }

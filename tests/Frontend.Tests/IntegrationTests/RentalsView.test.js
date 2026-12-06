@@ -18,6 +18,7 @@ enableAutoUnmount(afterEach)
 // API-Aufrufe durch Mock-Funktionen ersetzen
 vi.mock('../../../frontend/src/services/skateApi.js', () => ({
   getAllSkates: vi.fn(),
+  deleteSkate: vi.fn(),
 }))
 
 vi.mock('../../../frontend/src/services/rentalApi.js', () => ({

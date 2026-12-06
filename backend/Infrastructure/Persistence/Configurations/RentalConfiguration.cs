@@ -8,8 +8,15 @@ public class RentalConfiguration : IEntityTypeConfiguration<Rental>
 {
     public void Configure(EntityTypeBuilder<Rental> builder)
     {
-        // Tabellenname
-        builder.ToTable("Rentals");
+        // Tabellenname und gültiges Rückgabecodeformat absichern
+        builder.ToTable("Rentals", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_Rentals_ReturnCode",
+                "\"ReturnCode\" GLOB " +
+                "'[A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9]-" +
+                "[A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9]'");
+        });
 
         // Primärschlüssel
         builder.HasKey(r => r.Id);

@@ -338,7 +338,7 @@ describe('SkateList', () => {
 
     const buttons = wrapper.findAll('.table-actions button')
 
-    expect(buttons).toHaveLength(16)
+    expect(buttons).toHaveLength(20)
 
     for (const button of buttons) {
       expect(button.element.disabled).toBe(true)
@@ -349,6 +349,7 @@ describe('SkateList', () => {
     expect(wrapper.emitted('update-quantity')).toBeUndefined()
     expect(wrapper.emitted('choose-storage-for-skate')).toBeUndefined()
     expect(wrapper.emitted('choose-skate-for-rental')).toBeUndefined()
+    expect(wrapper.emitted('choose-skate-for-deletion')).toBeUndefined()
   })
 
   // Zulässige Bestandsänderungen und Ausleihen nach Abschluss der Speicherung ermöglichen
@@ -398,6 +399,13 @@ describe('SkateList', () => {
     for (const id of [1, 2]) {
       expect(wrapper.get(
         `button[aria-label="Schlittschuhe aus Bestand #${id} ausleihen"]`
+      ).element.disabled).toBe(false)
+    }
+
+    // Vollständig verfügbare Bestände wieder zur Löschung freigeben
+    for (const id of [1, 2]) {
+      expect(wrapper.get(
+        `button[aria-label="Bestand #${id} löschen"]`
       ).element.disabled).toBe(false)
     }
   })
@@ -648,6 +656,87 @@ describe('SkateList', () => {
     expect(wrapper.emitted('choose-skate-for-rental')).toEqual([
       [2],
     ])
+  })
+
+  // Löschbutton für jeden vollständig verfügbaren Bestand anzeigen
+  it('zeigt für jeden Schlittschuhbestand einen Löschbutton an', () => {
+    const wrapper = mount(SkateList, {
+      props: { skates },
+    })
+
+    const buttons = wrapper.findAll(
+      'button[aria-label^="Bestand #"][aria-label$=" löschen"]'
+    )
+
+    expect(buttons).toHaveLength(skates.length)
+
+    for (const skate of skates) {
+      const button = wrapper.get(
+        `button[aria-label="Bestand #${skate.id} löschen"]`
+      )
+
+      expect(button.text()).toBe('Löschen')
+      expect(button.element.disabled).toBe(false)
+    }
+  })
+
+  // Ausgewählte Bestands-ID nach einer Filterung korrekt weitergeben
+  it('meldet nach einer Filterung die richtige Bestands-ID zur Löschung', async () => {
+    const wrapper = mount(SkateList, {
+      props: { skates },
+    })
+
+    await wrapper.get('#filter-type').setValue('Eishockey')
+
+    const buttons = wrapper.findAll(
+      'button[aria-label^="Bestand #"][aria-label$=" löschen"]'
+    )
+
+    expect(buttons).toHaveLength(1)
+
+    await buttons[0].trigger('click')
+
+    expect(wrapper.emitted('choose-skate-for-deletion'))
+      .toEqual([[2]])
+  })
+
+  // Löschaktion bei teilweise oder vollständig ausgeliehenem Bestand verhindern
+  it.each([0, 3])('deaktiviert den Löschbutton bei %s verfügbaren Paaren', async (
+    availableQuantity,
+  ) => {
+    const wrapper = mount(SkateList, {
+      props: {
+        skates: [
+          {
+            ...skates[0],
+            availableQuantity,
+          },
+        ],
+      },
+    })
+
+    const button = wrapper.get(
+      'button[aria-label="Bestand #1 löschen"]'
+    )
+
+    expect(button.element.disabled).toBe(true)
+
+    await button.trigger('click')
+
+    expect(wrapper.emitted('choose-skate-for-deletion'))
+      .toBeUndefined()
+
+    // Löschung nach Wiederherstellung der vollständigen Verfügbarkeit ermöglichen
+    await wrapper.setProps({
+      skates: [skates[0]],
+    })
+
+    expect(button.element.disabled).toBe(false)
+
+    await button.trigger('click')
+
+    expect(wrapper.emitted('choose-skate-for-deletion'))
+      .toEqual([[1]])
   })
 
   // Bildvorschau mit tatsächlicher Modellbeschreibung öffnen und schließen

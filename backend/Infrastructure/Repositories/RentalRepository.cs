@@ -44,6 +44,14 @@ public class RentalRepository : IRentalRepository
             .AnyAsync(r => r.ReturnCode == returnCode);
     }
 
+    // Prüfen, ob aktive Ausleihen für einen Bestand existieren
+    public async Task<bool> HasActiveRentalsForSkateAsync(
+        int skateId)
+    {
+        return await _db.Rentals
+            .AnyAsync(r => r.SkateId == skateId);
+    }
+
     // Neue Ausleihe zur Speicherung vormerken
     public async Task AddAsync(Rental rental)
     {

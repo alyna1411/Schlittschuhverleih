@@ -964,7 +964,7 @@ test('Schlittschuhbestände unter Berücksichtigung der Lagerkapazität verschie
 
 // TEST #3
 
-test('Schlittschuhe ausleihen und zurückgeben sowie Bestand und Lagerkapazität prüfen', async ({ page }) => {
+test('Schlittschuhe ausleihen, zurückgeben und löschen sowie Lagerkapazität prüfen', async ({ page }) => {
   // Vorhandenen Schlittschuhbestand für den Ausleihvorgang vorbereiten
   const skate = {
     id: 1,
@@ -982,6 +982,10 @@ test('Schlittschuhe ausleihen und zurückgeben sowie Bestand und Lagerkapazität
 
   let rentalRequests = 0
   let returnRequests = 0
+  let deleteRequests = 0
+
+  // Löschzustand des simulierten Schlittschuhbestands verwalten
+  let skateDeleted = false
 
   // Testdaten für alle 27 Regalfächer erzeugen
   const allSlots = ['A', 'B', 'C'].flatMap(shelf =>
@@ -999,9 +1003,9 @@ test('Schlittschuhe ausleihen und zurückgeben sowie Bestand und Lagerkapazität
     const json = (data, status = 200) =>
       route.fulfill({ status, json: data })
 
-    // Schlittschuhbestand laden
+    // Vorhandenen Bestand nur bis zur erfolgreichen Löschung zurückgeben
     if (path === '/api/skates' && method === 'GET') {
-      return json([skate])
+      return json(skateDeleted ? [] : [skate])
     }
 
     // Aktive Ausleihen laden
@@ -1012,7 +1016,7 @@ test('Schlittschuhe ausleihen und zurückgeben sowie Bestand und Lagerkapazität
     // Reservierte Lagerkapazität anhand der Gesamtmenge berechnen
     if (path === '/api/storage' && method === 'GET') {
       return json(allSlots.map((code, index) => {
-        const occupiedPairs = code === skate.storageLocation
+        const occupiedPairs = !skateDeleted && code === skate.storageLocation
           ? skate.totalQuantity
           : 0
 
@@ -1088,6 +1092,39 @@ test('Schlittschuhe ausleihen und zurückgeben sowie Bestand und Lagerkapazität
         color: skate.color,
         size: skate.size,
         storageLocation: skate.storageLocation,
+      })
+    }
+
+    // Vollständige Bestandslöschung unter Berücksichtigung aktiver Ausleihen
+    if (path === `/api/skates/${skate.id}` && method === 'DELETE') {
+      deleteRequests++
+
+      // Bereits gelöschten Bestand nicht erneut löschen
+      if (skateDeleted) {
+        return json({
+          title: 'Schlittschuhe nicht gefunden',
+          detail: `Schlittschuh-ID #${skate.id} existiert nicht.`,
+          status: 404,
+        }, 404)
+      }
+
+      // Löschung bei fehlender Verfügbarkeit oder aktiver Ausleihe verhindern
+      if (
+        skate.availableQuantity !== skate.totalQuantity ||
+        rentals.some(rental => rental.skateId === skate.id)
+      ) {
+        return json({
+          title: 'Konflikt bei der Verarbeitung',
+          detail: 'Schlittschuhe können nur gelöscht werden, wenn alle Paare verfügbar sind.',
+          status: 409,
+        }, 409)
+      }
+
+      // Bestand entfernen und erfolgreiche Löschung ohne Antwortinhalt bestätigen
+      skateDeleted = true
+
+      return route.fulfill({
+        status: 204,
       })
     }
 
@@ -1205,6 +1242,16 @@ test('Schlittschuhe ausleihen und zurückgeben sowie Bestand und Lagerkapazität
 
   await expectInventory(1, 1)
   await closeSuccessToast()
+
+  // Löschung während einer aktiven Ausleihe verhindern
+  const deleteButton = row.getByRole('button', {
+    name: 'Bestand #1 löschen',
+    exact: true,
+  })
+
+  await expect(deleteButton).toBeDisabled()
+
+  expect(deleteRequests).toBe(0)
 
   // ==================================================
   // 3. AKTIVE AUSLEIHEN ANZEIGEN UND SUCHEN
@@ -1403,7 +1450,144 @@ test('Schlittschuhe ausleihen und zurückgeben sowie Bestand und Lagerkapazität
 
   await expect(page.locator('.toast-error')).toHaveCount(0)
 
-  // Genau eine Ausleihe und eine Rückgabe wurden durchgeführt
+  // ==================================================
+  // 8. BESTANDSLÖSCHUNG ABBRECHEN
+  // ==================================================
+
+  // Vollständig verfügbaren Bestand zur Löschung freigeben
+  await expect(deleteButton).toBeEnabled()
+
+  await deleteButton.click()
+
+  const deletionDialog = page.locator('.delete-dialog')
+
+  await expect(deletionDialog).toBeVisible()
+
+  await expect(deletionDialog.getByRole('heading', {
+    name: 'Schlittschuhe löschen?',
+  })).toBeVisible()
+
+  await expect(deletionDialog.locator('.delete-skate-details'))
+    .toContainText('Bestand #1')
+
+  await expect(deletionDialog.locator('.delete-skate-details'))
+    .toContainText('Regalfach: A1.1')
+
+  await expect(deletionDialog.locator('.delete-skate-details'))
+    .toContainText('Gesamtbestand: 2')
+
+  await expect(deletionDialog.locator('.delete-dialog-warning'))
+    .toContainText('Die Löschung kann nicht rückgängig gemacht werden.')
+
+  // Unbeabsichtigte Löschung durch sicheren Standardfokus verhindern
+  const cancelDeletionButton = deletionDialog.getByRole('button', {
+    name: 'Abbrechen',
+    exact: true,
+  })
+
+  await expect(cancelDeletionButton).toBeFocused()
+
+  await cancelDeletionButton.click()
+
+  await expect(deletionDialog).not.toBeVisible()
+  await expect(row).toHaveCount(1)
+  await expectInventory(2, 0)
+
+  expect(deleteRequests).toBe(0)
+
+  // ==================================================
+  // 9. BESTAND VOLLSTÄNDIG LÖSCHEN
+  // ==================================================
+
+  await deleteButton.click()
+
+  await expect(deletionDialog).toBeVisible()
+
+  const deletionRequest = page.waitForRequest(request =>
+    new URL(request.url()).pathname === '/api/skates/1' &&
+    request.method() === 'DELETE'
+  )
+
+  await deletionDialog.getByRole('button', {
+    name: 'Bestand löschen',
+    exact: true,
+  }).click()
+
+  // Korrekten Löschendpunkt ohne Anfrageinhalt überprüfen
+  expect((await deletionRequest).postData()).toBeNull()
+
+  await expect(deletionDialog).not.toBeVisible()
+
+  // Gelöschten Bestand aus der Bestandstabelle entfernen
+  await expect(row).toHaveCount(0)
+
+  await expect(page.locator('#bestand'))
+    .toContainText('Keine Schlittschuhe vorhanden.')
+
+  // Kennzahlen nach vollständiger Löschung aktualisieren
+  await expect(stats.nth(0)).toHaveText('0')
+  await expect(stats.nth(1)).toHaveText('0')
+  await expect(stats.nth(2)).toHaveText('0')
+
+  await expect(page.locator('.toast-success'))
+    .toContainText('Bestand #1 erfolgreich gelöscht!')
+
+  await closeSuccessToast()
+
+  // ==================================================
+  // 10. FREIGEGEBENE LAGERKAPAZITÄT ÜBERPRÜFEN
+  // ==================================================
+
+  await regaleButton.click()
+
+  await expect(page).toHaveURL(/\/storage$/)
+
+  await expect(slot.locator('.storage-count'))
+    .toHaveText('0/10')
+
+  await expect(slot.locator('.storage-free'))
+    .toContainText('10 Slot(s) frei')
+
+  await expect(slot.locator('.storage-rented'))
+    .toHaveCount(0)
+
+  // ==================================================
+  // 11. GELÖSCHTEN ZUSTAND NACH ERNEUTEM LADEN PRÜFEN
+  // ==================================================
+
+  await page.reload()
+
+  // Freigegebene Lagerkapazität muss erhalten bleiben
+  await expect(slot.locator('.storage-count'))
+    .toHaveText('0/10')
+
+  await expect(slot.locator('.storage-free'))
+    .toContainText('10 Slot(s) frei')
+
+  // Keine aktiven Ausleihen nach Rückgabe und Bestandslöschung
+  await ausleiheButton.click()
+
+  await expect(page).toHaveURL(/\/rentals$/)
+  await expect(rentalRows).toHaveCount(0)
+
+  // Gelöschter Bestand darf nach erneutem Laden nicht wieder erscheinen
+  await bestandButton.click()
+
+  await expect(page).toHaveURL(/\/skates$/)
+
+  await expect(row).toHaveCount(0)
+
+  await expect(page.locator('#bestand'))
+    .toContainText('Keine Schlittschuhe vorhanden.')
+
+  await expect(stats.nth(0)).toHaveText('0')
+  await expect(stats.nth(1)).toHaveText('0')
+  await expect(stats.nth(2)).toHaveText('0')
+
+  await expect(page.locator('.toast-error')).toHaveCount(0)
+
+  // Genau eine Ausleihe, Rückgabe und Bestandslöschung wurden durchgeführt
   expect(rentalRequests).toBe(1)
   expect(returnRequests).toBe(1)
+  expect(deleteRequests).toBe(1)
 })

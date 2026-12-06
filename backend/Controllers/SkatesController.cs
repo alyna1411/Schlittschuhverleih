@@ -66,6 +66,20 @@ public class SkatesController : ControllerBase
         return Ok(skate);
     }
 
+    // Schlittschuhe aus dem Bestand löschen
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        bool deleted = await _skateService.DeleteAsync(id);
+
+        // Nicht vorhandenen Schlittschuhbestand melden
+        if (!deleted)
+            return SkateNotFound(id);
+
+        // Erfolgreiche Löschung ohne Antwortinhalt bestätigen
+        return NoContent();
+    }
+
     // Einheitliche HTTP-Antwort für nicht vorhandene Schlittschuhbestände erzeugen
     private ObjectResult SkateNotFound(int id)
     {

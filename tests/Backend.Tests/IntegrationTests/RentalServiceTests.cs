@@ -370,6 +370,42 @@ public class RentalServiceTests
         Assert.Equal(existingRental.ReturnCode, saved.ReturnCode);
     }
 
+    // Ungültige Rückgabecodes durch den Check Constraint verhindern
+    [Theory]
+    [InlineData("ABCD1234")]
+    [InlineData("ABCDE-1234")]
+    [InlineData("abcd-1234")]
+    [InlineData("ABCD-12!4")]
+    public async Task Database_ShouldRejectInvalidReturnCode(
+        string returnCode)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        int skateId = await PrepareRentalTestAsync(database, 5);
+
+        // Fachliche Codegenerierung bewusst umgehen
+        database.Context.Rentals.Add(new Rental
+        {
+            SkateId = skateId,
+            RentedAt = DateTime.UtcNow,
+            ReturnCode = returnCode
+        });
+
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() =>
+            database.Context.SaveChangesAsync());
+
+        Assert.Contains(
+            "CK_Rentals_ReturnCode",
+            exception.InnerException?.Message ?? string.Empty);
+
+        database.Context.ChangeTracker.Clear();
+
+        // Ungültiger Rückgabecode darf nicht gespeichert sein
+        Assert.Empty(await database.Context.Rentals.ToListAsync());
+
+        await AssertRentalStateAsync(database, skateId, 5);
+    }
+
     // Schlittschuh zurückgeben und aktuelle Rückgabeinformationen überprüfen
     [Fact]
     public async Task ReturnAsync_ShouldRestoreAvailability()

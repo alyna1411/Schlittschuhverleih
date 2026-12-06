@@ -13,6 +13,9 @@ public interface IRentalRepository
     // Prüfen, ob ein Rückgabecode bereits existiert
     Task<bool> ReturnCodeExistsAsync(string returnCode);
 
+    // Prüfen, ob aktive Ausleihen für einen Bestand existieren
+    Task<bool> HasActiveRentalsForSkateAsync(int skateId);
+
     // Neue Ausleihe zur Speicherung vormerken
     Task AddAsync(Rental rental);
 
