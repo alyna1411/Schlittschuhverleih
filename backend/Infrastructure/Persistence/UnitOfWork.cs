@@ -1,4 +1,6 @@
+using System.Data;
 using backend.Application.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace backend.Infrastructure.Persistence;
 
@@ -17,11 +19,13 @@ public class UnitOfWork : IUnitOfWork
         return await _db.SaveChangesAsync();
     }
 
-    // Gemeinsame Datenbanktransaktion starten
+    // Gemeinsame serialisierbare Datenbanktransaktion starten
+    // Konkurrierende Schreibvorgänge werden durch die Datenbank koordiniert
     public async Task<IAppTransaction> BeginTransactionAsync()
     {
         var transaction =
-            await _db.Database.BeginTransactionAsync();
+            await _db.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable);
 
         return new AppTransaction(transaction);
     }

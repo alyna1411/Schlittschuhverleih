@@ -142,6 +142,7 @@ Schlittschuhverleih/
 │   │   │   ├── Seed/
 │   │   │   │   └── StorageLocationSeeder.cs
 │   │   │   ├── AppTransaction.cs
+│   │   │   ├── DatabaseConflictDetector.cs
 │   │   │   ├── SkateDbContext.cs
 │   │   │   └── UnitOfWork.cs
 │   │   └── Repositories/

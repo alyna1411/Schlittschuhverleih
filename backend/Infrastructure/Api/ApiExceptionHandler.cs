@@ -1,4 +1,5 @@
 using backend.Application.Exceptions;
+using backend.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -23,7 +24,11 @@ public sealed class ApiExceptionHandler : IExceptionHandler
         Exception exception,
         CancellationToken cancellationToken)
     {
-        // Fachliche Fehler von unerwarteten technischen Fehlern unterscheiden
+        // Technische Konflikte bei konkurrierenden Datenbankzugriffen erkennen
+        bool databaseConflict =
+            DatabaseConflictDetector.IsConflict(exception);
+
+        // Fachliche Fehler und Datenbankkonflikte von unerwarteten Fehlern unterscheiden
         var (statusCode, title, detail) = exception switch
         {
             ApplicationValidationException validationException => (
@@ -36,18 +41,33 @@ public sealed class ApiExceptionHandler : IExceptionHandler
                 "Konflikt bei der Verarbeitung",
                 conflictException.Message),
 
+            _ when databaseConflict => (
+                StatusCodes.Status409Conflict,
+                "Konflikt bei der Verarbeitung",
+                "Die Datenbank wird gerade durch einen anderen Vorgang " +
+                "verwendet oder die Daten wurden zwischenzeitlich geändert. " +
+                "Bitte aktualisiere die Anzeige und versuche es erneut."),
+
             _ => (
                 StatusCodes.Status500InternalServerError,
                 "Serverfehler",
                 "Ein unerwarteter Serverfehler ist aufgetreten.")
         };
 
-        // Technische Fehler ausschließlich serverseitig protokollieren
+        // Unerwartete technische Fehler serverseitig protokollieren
         if (statusCode == StatusCodes.Status500InternalServerError)
         {
             _logger.LogError(
                 exception,
                 "Unerwarteter Serverfehler. Trace-ID: {TraceId}",
+                httpContext.TraceIdentifier);
+        }
+        else if (databaseConflict)
+        {
+            // Konkurrierende Datenbankzugriffe als technische Warnung protokollieren
+            _logger.LogWarning(
+                exception,
+                "Konkurrierender Datenbankzugriff. Trace-ID: {TraceId}",
                 httpContext.TraceIdentifier);
         }
 

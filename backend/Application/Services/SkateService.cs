@@ -62,17 +62,6 @@ public class SkateService
             throw new ApplicationValidationException(
                 "Ungültiger Regalfachcode.");
 
-        var location = await _storageRepository.GetByCodeAsync(code);
-
-        if (location is null)
-            throw new ApplicationValidationException(
-                "Regalfach existiert nicht.");
-
-        await EnsureStorageCapacityAsync(
-            location.Id,
-            dto.Quantity,
-            location.MaxCapacity);
-
         // Schlittschuheigenschaften für eine eindeutige Speicherung vereinheitlichen
         string type = NormalizeValue(dto.Type);
         string category = NormalizeValue(dto.Category);
@@ -81,6 +70,23 @@ public class SkateService
         // Alternative Schreibweise der Farbe Weiß vereinheitlichen
         if (color == "Weiss")
             color = "Weiß";
+
+        // Transaktion für Bestandsprüfung und Neuanlage starten
+        await using var transaction =
+            await _unitOfWork.BeginTransactionAsync();
+
+        // Regalfach laden und dessen Existenz prüfen
+        var location = await _storageRepository.GetByCodeAsync(code);
+
+        if (location is null)
+            throw new ApplicationValidationException(
+                "Regalfach existiert nicht.");
+
+        // Verfügbare Regalfachkapazität prüfen
+        await EnsureStorageCapacityAsync(
+            location.Id,
+            dto.Quantity,
+            location.MaxCapacity);
 
         // Doppelte Schlittschuhkombination verhindern
         bool duplicate = await _skateRepository.ExistsDuplicateAsync(
@@ -111,6 +117,9 @@ public class SkateService
         await _skateRepository.AddAsync(skate);
         await _unitOfWork.SaveChangesAsync();
 
+        // Transaktion nach erfolgreicher Neuanlage abschließen
+        await transaction.CommitAsync();
+
         return ToResponseDto(skate, location.Code);
     }
 
@@ -126,6 +135,10 @@ public class SkateService
             throw new ApplicationValidationException(
                 "Ungültige Bestandsänderung.");
         }
+
+        // Transaktion für Bestandsprüfung und Mengenänderung starten
+        await using var transaction =
+            await _unitOfWork.BeginTransactionAsync();
 
         // Vorhandenen Bestand zur Änderung laden
         var skate = await _skateRepository.GetByIdForUpdateAsync(id);
@@ -173,9 +186,13 @@ public class SkateService
             skate.AvailableQuantity -= dto.Amount;
         }
 
-        // Bestandsänderung speichern und aktualisierte Daten zurückgeben
+        // Bestandsänderung speichern
         await _unitOfWork.SaveChangesAsync();
 
+        // Transaktion nach erfolgreicher Mengenänderung abschließen
+        await transaction.CommitAsync();
+
+        // Aktualisierte Bestandsdaten zurückgeben
         return ToResponseDto(
             skate, skate.StorageLocationEntity.Code);
     }
@@ -192,6 +209,10 @@ public class SkateService
         if (!StorageRules.IsValidCode(code))
             throw new ApplicationValidationException(
                 "Ungültiger Regalfachcode.");
+
+        // Transaktion für Bestandsprüfung und Lagerortwechsel starten
+        await using var transaction =
+            await _unitOfWork.BeginTransactionAsync();
 
         // Vorhandenen Bestand zur Änderung laden
         var skate = await _skateRepository.GetByIdForUpdateAsync(id);
@@ -235,9 +256,13 @@ public class SkateService
         // Lagerort ändern, ohne die Bestandsmengen zu verändern
         skate.StorageLocationId = targetLocation.Id;
 
-        // Lagerortwechsel speichern und aktualisierte Daten zurückgeben
+        // Lagerortwechsel speichern
         await _unitOfWork.SaveChangesAsync();
 
+        // Transaktion nach erfolgreichem Lagerortwechsel abschließen
+        await transaction.CommitAsync();
+
+        // Aktualisierte Bestandsdaten zurückgeben
         return ToResponseDto(skate, targetLocation.Code);
     }
 
