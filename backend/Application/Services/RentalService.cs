@@ -39,11 +39,11 @@ public class RentalService
     // Schlittschuhe ausleihen und eindeutigen Rückgabecode erstellen
     public async Task<RentalResponseDto> CreateAsync(CreateRentalDto dto)
     {
-        // Prüfen, ob eine gültige Schlittschuh-ID angegeben wurde
+        // Prüfen, ob eine gültige Bestands-ID angegeben wurde
         if (dto.SkateId < 1)
         {
             throw new ApplicationValidationException(
-                "Ungültige Schlittschuh-ID.");
+                "Ungültige Bestands-ID.");
         }
 
         // Transaktion für Ausleihe und Bestandsänderung starten
@@ -123,8 +123,9 @@ public class RentalService
 
         // Nicht vorhandenen oder bereits verwendeten Rückgabecode melden
         if (rental is null)
+        {
             return null;
-
+        }
         var skate = rental.Skate;
 
         // Rückgabe bei ungültigem verfügbarem Bestand verhindern
@@ -176,7 +177,9 @@ public class RentalService
             string returnCode = GenerateReturnCode();
 
             if (!await _rentalRepository.ReturnCodeExistsAsync(returnCode))
+            {
                 return returnCode;
+            }
         }
 
         // Fehlgeschlagene Codegenerierung als internen technischen Fehler melden

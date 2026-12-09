@@ -156,7 +156,7 @@ public class RentalServiceTests
         await AssertRentalStateAsync(database, skateId, 5);
     }
 
-    // Ungültige Schlittschuh-IDs auf Serviceebene ablehnen
+    // Ungültige Bestands-IDs auf Serviceebene ablehnen
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
@@ -177,7 +177,7 @@ public class RentalServiceTests
             }));
 
         Assert.Equal(
-            "Ungültige Schlittschuh-ID.",
+            "Ungültige Bestands-ID.",
             exception.Message);
 
         await AssertRentalStateAsync(database, skateId, 5);

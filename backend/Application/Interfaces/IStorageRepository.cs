@@ -2,6 +2,7 @@ using backend.Domain.Entities;
 
 namespace backend.Application.Interfaces;
 
+// Regalfachdaten mit zusammengefasster Bestandsbelegung
 public record StorageOccupancy(
     int Id,
     string Code,
@@ -10,10 +11,9 @@ public record StorageOccupancy(
 
 public interface IStorageRepository
 {
-    // Regalfach anhand Regalfachcodes suchen
+    // Regalfach anhand seines Codes suchen
     Task<StorageLocation?> GetByCodeAsync(string code);
 
     // Alle Regalfächer mit ihrer aktuellen Belegung laden
     Task<List<StorageOccupancy>> GetAllWithOccupancyAsync();
 }
-

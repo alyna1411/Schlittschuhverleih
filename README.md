@@ -3,11 +3,16 @@
 Eine Full-Stack-Webanwendung (SPA) zur digitalen Verwaltung eines Schlittschuhverleihs, entwickelt mit
 **Vue 3**, **JavaScript**, **Vite**, **C# / ASP.NET Core**, **Entity Framework Core** und **SQLite**.
 
-Die Anwendung wird inkrementell entwickelt und soll zentrale Prozesse eines Schlittschuhverleihs abbilden,
+Die Anwendung bildet zentrale Prozesse eines Schlittschuhverleihs ab,
 darunter die Bestands- und Lagerverwaltung sowie die Ausleihe und Rückgabe von Schlittschuhen.
 
 Schlittschuhverleih demonstriert moderne Full-Stack-Entwicklung, domänenorientierte Konzepte und eine klare
 Trennung der Verantwortlichkeiten.
+
+
+## 📋 Entwicklungsprozess
+
+Die Entwicklung erfolgte agil nach Kanban in aufeinander aufbauenden, funktionsfähigen und getesteten Inkrementen.
 
 
 ## 🚀 Funktionen
@@ -27,9 +32,12 @@ Trennung der Verantwortlichkeiten.
 ### Ausleihe und Rückgabe
 
 - Ausleihe verfügbarer Schlittschuhe
-- Generierung eindeutiger Rückgabecodes
-- Anzeige aktiver Ausleihen
+- Generierung eindeutiger Rückgabecodes für aktive Ausleihen
+- Kopieren von Rückgabecodes
+- Drucken von Ausleihbelegen
+- Anzeige und Suche aktiver Ausleihen
 - Rückgabe anhand eines Rückgabecodes
+- Anzeige des Lagerorts nach erfolgreicher Rückgabe
 - Automatische Aktualisierung der verfügbaren Bestände
 
 
@@ -39,6 +47,17 @@ Trennung der Verantwortlichkeiten.
 - Übersicht über belegte und freie Lagerkapazitäten
 - Kapazitätsabhängige Regalfachauswahl bei der Bestandserfassung
 - Automatische Aktualisierung der Lagerkapazitäten
+
+
+### Übergreifende Funktionen
+
+- Responsive Benutzeroberfläche
+- Zentrale Fehlerbehandlung
+- Verständliche Erfolgs- und Fehlermeldungen
+- Serverseitige Eingabevalidierung
+- Sicherstellung der Datenintegrität
+- Transaktionsbasierte Verarbeitung von Bestandsänderungen
+- Absicherung gegen konkurrierende Datenbankzugriffe
 
 
 ## 🛠️ Technologie-Stack
@@ -65,8 +84,8 @@ Trennung der Verantwortlichkeiten.
 
 ## 🏗️ Architektur
 
-Schlittschuhverleih wird als modularer Monolith mit einer schichtenorientierten Architektur 
-entwickelt, die sich an den Prinzipien der Clean Architecture orientiert.
+Schlittschuhverleih basiert auf einem modularen Monolithen mit einer schichtenorientierten Architektur,
+die sich an den Prinzipien der Clean Architecture orientiert.
 
 
 ```bash
@@ -183,6 +202,7 @@ Schlittschuhverleih/
 │   │   │   └── index.js
 │   │   ├── services/
 │   │   │   ├── httpClient.js
+│   │   │   ├── rentalApi.js
 │   │   │   ├── skateApi.js
 │   │   │   └── storageApi.js
 │   │   ├── views/
@@ -216,12 +236,13 @@ Schlittschuhverleih/
 
 ## 🧪 Tests
 
-Zur automatisierten Qualitätssicherung werden folgende Testframeworks eingesetzt:
+Zur automatisierten Qualitätssicherung wurden folgende Testframeworks eingesetzt:
 
 - **xUnit**
 - **Vitest**
 - **Vue Test Utils**
 - **Playwright**
+
 
 ### Backend-Tests ausführen
 
@@ -321,17 +342,6 @@ TBA
 - Dependency Inversion
 - Clean-Architecture-Prinzipien
 - Automatisierte Qualitätssicherung
-
-
-## 📋 Entwicklungsprozess
-
-Die Entwicklung erfolgt agil nach Kanban in aufeinander aufbauenden, funktionsfähigen Inkrementen.
-
-
-## 🚧 Projektstatus
-
-Das Projekt befindet sich in der Entwicklung.
-Diese Dokumentation wird kontinuierlich erweitert.
 
 
 

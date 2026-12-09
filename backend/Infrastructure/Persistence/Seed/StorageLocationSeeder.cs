@@ -12,7 +12,7 @@ public static class StorageLocationSeeder
             .Select(r => r.Code)
             .ToListAsync();
 
-        var existing = existingCodes.ToHashSet();
+        var existingCodeSet = existingCodes.ToHashSet();
 
         // Alle 27 Regalfächer erzeugen
         var locations = new List<StorageLocation>();
@@ -26,13 +26,14 @@ public static class StorageLocationSeeder
                     string code = $"{letter}{row}.{column}";
 
                     // Bereits vorhandene Regalfächer überspringen
-                    if (existing.Contains(code))
+                    if (existingCodeSet.Contains(code))
+                    {
                         continue;
+                    }
 
                     locations.Add(new StorageLocation
                     {
-                        Code = code,
-                        MaxCapacity = 10
+                        Code = code
                     });
                 }
             }

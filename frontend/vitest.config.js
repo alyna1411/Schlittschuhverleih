@@ -8,6 +8,7 @@ export default defineConfig({
 
   plugins: [vue()],
 
+  // Frontend-Abhängigkeiten für den zentralen Testordner auflösen
   resolve: {
     alias: {
       vitest: fileURLToPath(import.meta.resolve('vitest')),
@@ -17,6 +18,7 @@ export default defineConfig({
     },
   },
 
+  // Browserumgebung simulieren und Frontend-Testdateien auswählen
   test: {
     environment: 'jsdom',
     include: ['tests/Frontend.Tests/**/*.test.js'],

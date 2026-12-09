@@ -30,7 +30,9 @@ function submitForm() {
     props.isSubmitting ||
     props.returnCode ||
     props.skate.availableQuantity <= 0
-  ) return
+  ) {
+    return
+  }
 
   emit('rent-skate', props.skate.id)
 }

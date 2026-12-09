@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import StorageOverview from '../features/storage/StorageOverview.vue'
 import { useRentalSystem } from '../composables/useRentalSystem'
 
@@ -11,10 +11,17 @@ const router = useRouter()
 // Laufenden Speichervorgang bei einem Lagerortwechsel verfolgen
 const isUpdating = ref(false)
 
+// Seitenwechsel während eines laufenden Lagerortwechsels verhindern
+onBeforeRouteLeave(() => {
+  return !isUpdating.value
+})
+
 // Zu verschiebenden Bestand und dessen bisherigen Lagerort ermitteln
-const selectedSkate = computed(() => system.skates.value.find(
-  skate => skate.id === system.storageSelectionSkateId.value,
-))
+const selectedSkate = computed(() =>
+  system.skates.value.find(
+    skate => skate.id === system.storageSelectionSkateId.value,
+  )
+)
 
 const currentStorageLocation = computed(() =>
   selectedSkate.value?.storageLocation ?? ''
@@ -22,13 +29,19 @@ const currentStorageLocation = computed(() =>
 
 // Geeignetes Regalfach auswählen und gegebenenfalls Lagerort ändern
 async function chooseLocation(code) {
-  if (isUpdating.value) return
+  if (isUpdating.value)
+  {
+    return
+  }
 
   // Auswahlzustand vor der Bestätigung sichern
   const skateId = system.storageSelectionSkateId.value
   const originalLocation = currentStorageLocation.value
 
-  if (!system.chooseStorageLocation(code)) return
+  if (!system.chooseStorageLocation(code))
+  {
+    return
+  }
 
   // Lagerortwechsel nur bei einem tatsächlich anderen Regalfach speichern
   if (skateId !== null && code !== originalLocation) {
@@ -65,7 +78,10 @@ async function chooseLocation(code) {
 
 // Regalfachauswahl abbrechen und zur Bestandserfassung zurückkehren
 async function cancelSelection() {
-  if (isUpdating.value) return
+  if (isUpdating.value)
+  {
+    return
+  }
 
   system.cancelStorageSelection()
 
@@ -173,7 +189,7 @@ async function cancelSelection() {
       <StorageOverview
         :locations="system.storageLocations.value"
         :skates="system.skates.value"
-        :selection-mode="system.selectingStorageLocation.value"
+        :selection-mode="system.selectingStorageLocation.value && !isUpdating"
         :required-capacity="system.requiredStorageCapacity.value"
         :current-location="currentStorageLocation"
         @choose-location="chooseLocation"

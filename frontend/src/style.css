@@ -1,13 +1,49 @@
-@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap");
-
 /* =========================================
    1. GRUNDEINSTELLUNGEN
 ========================================= */
 
 :root {
-  font-family: Arial, Helvetica, sans-serif;
-  color: #172b46;
-  background: #f5f7fb;
+  /* Lokale Schriftarten ohne externe Netzwerkverbindung */
+  --font-base: Arial, Helvetica, sans-serif;
+  --font-brand: Manrope, Arial, Helvetica, sans-serif;
+  --font-monospace: Consolas, monospace;
+
+  /* Grundfarben für Texte, Flächen und Rahmen */
+  --color-surface: #fff;
+  --color-text: #172b46;
+  --color-text-muted: #64748b;
+  --color-text-secondary: #475569;
+  --color-text-control: #334155;
+  --color-navbar: #193653;
+  --color-page: #f5f7fb;
+  --color-border: #d9dee7;
+  --color-border-light: #e2e8f0;
+  --color-border-input: #cbd5e1;
+  --color-panel-header: #edf0f4;
+  --color-surface-soft: #f5f8fc;
+  --color-surface-subtle: #f8fafc;
+  --color-danger: #b91c1c;
+  --color-error: #dc2626;
+  --color-focus: #2563eb;
+  --color-accent: #3b8ac8;
+  --color-primary: #3289cc;
+  --color-code: #185b9d;
+  --color-focus-dark: #a5d8ff;
+  --color-info-background: #eaf4ff;
+  --color-info-border: #b8d6fa;
+  --color-error-border: #f5c2c7;
+  --color-danger-background: #fee2e2;
+  --color-danger-border: #fecaca;
+  --color-error-background: #fce8e8;
+  --color-success-text: #166534;
+  --color-success: #15803d;
+  --color-storage-partial: #e0a53c;
+  --color-storage-empty: #22a06b;
+  --color-storage-full: #dc5555;
+
+  font-family: var(--font-base);
+  color: var(--color-text);
+  background: var(--color-page);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -46,11 +82,13 @@ select:disabled {
 
 /* Sichtbare Fokusmarkierung bei Tastaturbedienung */
 button:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--color-focus);
   outline-offset: 3px;
 }
 
-h1, h2, p {
+h1,
+h2,
+p {
   margin-top: 0;
 }
 
@@ -75,8 +113,8 @@ h1, h2, p {
   gap: 14px;
   width: 100%;
   padding: 18px 28px 12px;
-  background: #193653;
-  color: white;
+  background: var(--color-navbar);
+  color: var(--color-surface);
 
   position: sticky;
   top: 0;
@@ -95,17 +133,17 @@ h1, h2, p {
 .brand-icon {
   font-size: 30px;
   line-height: 1;
-  color: #a5d8ff;
+  color: var(--color-focus-dark);
 }
 
 .brand-text {
-  font-family: 'Manrope', Arial, sans-serif;
+  font-family: var(--font-brand);
   font-size: 22px;
   font-weight: 800;
   letter-spacing: 2.5px;
   text-transform: uppercase;
   line-height: 1.3;
-  color: #ffffff;
+  color: var(--color-surface);
 }
 
 /* Hauptnavigation */
@@ -127,7 +165,7 @@ h1, h2, p {
   border: none;
   border-radius: 8px;
 
-  color: #e2e8f0;
+  color: var(--color-border-light);
   font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
@@ -141,14 +179,14 @@ h1, h2, p {
 
 /* Aktiven Navigationsbereich hervorheben */
 .nav-link.active {
-  background: #3b8ac8;
-  color: white;
+  background: var(--color-accent);
+  color: var(--color-surface);
   font-weight: 700;
 }
 
 /* Kontrastreiche Fokusmarkierung auf dunklem Hintergrund */
 .nav-link:focus-visible {
-  outline-color: #a5d8ff;
+  outline-color: var(--color-focus-dark);
 }
 
 /* Regalübersicht rechts mit Abstand zu den anderen Links */
@@ -181,7 +219,7 @@ h1, h2, p {
 .page-header p {
   margin-bottom: 0;
   font-size: 15px;
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 
 /* =========================================
@@ -191,8 +229,8 @@ h1, h2, p {
 /* Gemeinsames Erscheinungsbild */
 .stat-card,
 .panel {
-  background: white;
-  border: 1px solid #d9dee7;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
 }
@@ -238,7 +276,7 @@ h1, h2, p {
   border-radius: 50%;
 
   background: #edf1f6;
-  color: #193653;
+  color: var(--color-navbar);
   font-size: 22px;
 }
 
@@ -249,8 +287,8 @@ h1, h2, p {
 
 /* Kennzahl: Verfügbare Schlittschuhpaare */
 .stat-card:nth-child(2) {
-  background: #eaf4ff;
-  border-color: #b8d6fa;
+  background: var(--color-info-background);
+  border-color: var(--color-info-border);
 }
 
 .stat-card:nth-child(2)::before {
@@ -262,7 +300,7 @@ h1, h2, p {
 /* Kennzahl: Ausgeliehene Schlittschuhpaare */
 .stat-card:nth-child(3) {
   background: #fff0f0;
-  border-color: #f5c2c7;
+  border-color: var(--color-error-border);
 }
 
 .stat-card:nth-child(3)::before {
@@ -274,14 +312,14 @@ h1, h2, p {
 /* Beschriftung und Wert einer Kennzahl */
 .stat-card span {
   font-size: 14px;
-  color: #475569;
+  color: var(--color-text-secondary);
 }
 
 .stat-card strong {
   font-size: 30px;
   font-weight: 700;
   line-height: 1.1;
-  color: #172b46;
+  color: var(--color-text);
 }
 
 /* Interaktion mit den Kennzahlen hervorheben */
@@ -304,15 +342,15 @@ h1, h2, p {
 
 .panel-header {
   padding: 14px 18px;
-  background: #edf0f4;
-  border-bottom: 1px solid #d9dee7;
+  background: var(--color-panel-header);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .panel-header h2 {
   margin: 0;
   font-size: 17px;
   font-weight: 700;
-  color: #172b46;
+  color: var(--color-text);
 }
 
 .panel-body {
@@ -322,13 +360,13 @@ h1, h2, p {
 }
 
 /* =========================================
-   ERGÄNZUNGEN: SEITENÜBERSICHTEN
+   6. SEITENÜBERSICHTEN
 ========================================= */
 
 /* Ergänzende Hinweise innerhalb von Inhaltskarten */
 .panel-description {
   margin: 8px 0 14px;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -349,11 +387,11 @@ h1, h2, p {
 /* Anzahl der angezeigten Ausleihen */
 .search-result-count {
   margin: 14px 0;
-  color: #475569;
+  color: var(--color-text-secondary);
   font-size: 13px;
 }
 
-/* Abstand zur fixierten Navbar beim Scrollen zur Bestandstabelle */
+/* Abstand zur haftenden Navbar beim Scrollen zur Bestandstabelle */
 #bestand {
   scroll-margin-top: 130px;
 }
@@ -375,7 +413,7 @@ h1, h2, p {
 }
 
 .shelf-capacity-item small {
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 12px;
 }
 
@@ -407,24 +445,24 @@ h1, h2, p {
 
   padding: 10px 12px;
 
-  background: #fff;
-  color: #172b46;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-input);
   border-radius: 6px;
 }
 
 /* Aktives Eingabefeld hervorheben */
 input:focus,
 select:focus {
-  outline: 2px solid #3b8ac8;
+  outline: 2px solid var(--color-accent);
   outline-offset: 1px;
-  border-color: #3b8ac8;
+  border-color: var(--color-accent);
   box-shadow: 0 0 0 3px rgba(59, 138, 200, 0.12);
 }
 
 /* Ungültiges Regalfachfeld kennzeichnen */
 .form-group input[aria-invalid="true"] {
-  border-color: #dc2626;
+  border-color: var(--color-error);
 }
 
 /* =========================================
@@ -452,10 +490,10 @@ select:focus {
     border-color 0.2s;
 }
 
-/* Blau: Primäre Aktion */
+/* Primäre Aktion */
 .btn-primary {
-  background: #3289cc;
-  color: white;
+  background: var(--color-primary);
+  color: var(--color-surface);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -466,7 +504,7 @@ select:focus {
 .btn-secondary {
   background: #e4e7eb;
   border-color: #ccd3db;
-  color: #334155;
+  color: var(--color-text-control);
 }
 
 .btn-secondary:hover:not(:disabled) {
@@ -475,8 +513,8 @@ select:focus {
 
 /* Rot: Löschaktion */
 .btn-danger {
-  background: #b91c1c;
-  color: white;
+  background: var(--color-danger);
+  color: var(--color-surface);
 }
 
 .btn-danger:hover:not(:disabled) {
@@ -523,7 +561,7 @@ select:focus {
 }
 
 .inventory-filter-count {
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 13px;
 }
 
@@ -537,8 +575,8 @@ select:focus {
   margin-top: 14px;
   padding: 14px;
 
-  background: #f5f8fc;
-  border: 1px solid #d9dee7;
+  background: var(--color-surface-soft);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
 }
 
@@ -552,7 +590,7 @@ select:focus {
 }
 
 .inventory-filter-group label {
-  color: #334155;
+  color: var(--color-text-control);
   font-size: 13px;
   font-weight: 600;
 }
@@ -562,11 +600,11 @@ select:focus {
   min-height: 38px;
   padding: 8px 10px;
 
-  background: white;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-input);
   border-radius: 6px;
 
-  color: #172b46;
+  color: var(--color-text);
   font-size: 13px;
 }
 
@@ -583,11 +621,11 @@ select:focus {
 .table-wrapper {
   width: 100%;
   overflow-x: auto;
-  border: 1px solid #d9dee7;
+  border: 1px solid var(--color-border);
   border-radius: 7px;
 }
 
-/* Grundlayout der Bestandstabelle */
+/* Gemeinsames Grundlayout der Bestands- und Ausleihtabellen */
 .data-table {
   width: 100%;
   border-collapse: collapse;
@@ -599,8 +637,8 @@ select:focus {
 .data-table th {
   padding: 12px 10px;
 
-  background: #edf0f4;
-  color: #334155;
+  background: var(--color-panel-header);
+  color: var(--color-text-control);
 
   font-weight: 700;
   white-space: nowrap;
@@ -609,7 +647,7 @@ select:focus {
 /* Tabellenzellen */
 .data-table td {
   padding: 11px 10px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--color-border-light);
   vertical-align: middle;
 }
 
@@ -618,7 +656,7 @@ select:focus {
 }
 
 .data-table tbody tr:hover {
-  background: #f8fafc;
+  background: var(--color-surface-subtle);
 }
 
 /* Nativer Button zum Öffnen der Bildvorschau */
@@ -654,7 +692,7 @@ select:focus {
 /* Primäre Tabellenaktionen dezent hervorheben */
 .table-actions .btn-primary {
   background: #d9ebff;
-  color: #185b9d;
+  color: var(--color-code);
   border-color: #c5dfff;
 }
 
@@ -665,13 +703,13 @@ select:focus {
 
 /* Löschaktionen innerhalb der Bestandstabelle hervorheben */
 .table-actions .btn-danger {
-  background: #fee2e2;
-  color: #b91c1c;
-  border-color: #fecaca;
+  background: var(--color-danger-background);
+  color: var(--color-danger);
+  border-color: var(--color-danger-border);
 }
 
 .table-actions .btn-danger:hover:not(:disabled) {
-  background: #fecaca;
+  background: var(--color-danger-border);
 }
 
 /* Verfügbare Schlittschuhpaare hervorheben */
@@ -683,22 +721,22 @@ select:focus {
   background: #e0f4e6;
   border-radius: 7px;
 
-  color: #166534;
+  color: var(--color-success-text);
   text-align: center;
   font-weight: 700;
 }
 
 /* Keine verfügbaren Schlittschuhpaare */
 .availability.empty {
-  background: #fce8e8;
-  color: #b91c1c;
+  background: var(--color-error-background);
+  color: var(--color-danger);
 }
 
 /* Rückgabecodes durch eine Schrift mit fester Zeichenbreite hervorheben */
 .return-code {
-  font-family: Consolas, monospace;
+  font-family: var(--font-monospace);
   font-weight: 700;
-  color: #185b9d;
+  color: var(--color-code);
   white-space: nowrap;
 }
 
@@ -706,7 +744,7 @@ select:focus {
 .empty-message {
   margin: 0;
   padding: 12px 0;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 14px;
 }
 
@@ -725,13 +763,11 @@ select:focus {
   border: none;
 
   color: inherit;
-  font: inherit;
   font-weight: 700;
-  cursor: pointer;
 }
 
 .sort-button:hover {
-  color: #3289cc;
+  color: var(--color-primary);
 }
 
 .sort-button span {
@@ -739,19 +775,19 @@ select:focus {
 }
 
 /* =========================================
-   11. BILDVORSCHAU: SCHLITTSCHUHE
+   11. GEMEINSAME DIALOGGESTALTUNG UND BILDVORSCHAU
 ========================================= */
 
-/* Nativer modaler Dialog zur vergrößerten Bildansicht */
-.skate-preview-dialog {
-  width: 320px;
+/* Gemeinsames Grundlayout der nativen modalen Dialoge */
+.skate-preview-dialog,
+.rental-dialog,
+.delete-dialog {
   max-width: calc(100vw - 32px);
   max-height: calc(100dvh - 32px);
   margin: auto;
-  padding: 0;
 
-  background: white;
-  color: #172b46;
+  background: var(--color-surface);
+  color: var(--color-text);
   border: none;
   border-radius: 12px;
 
@@ -759,9 +795,17 @@ select:focus {
   box-shadow: 0 20px 60px rgba(15, 23, 42, 0.25);
 }
 
-/* Abgedunkelter Hintergrund des Dialogs */
-.skate-preview-dialog::backdrop {
+/* Abgedunkelter Hintergrund aller modalen Dialoge */
+.skate-preview-dialog::backdrop,
+.rental-dialog::backdrop,
+.delete-dialog::backdrop {
   background: rgba(15, 23, 42, 0.55);
+}
+
+/* Abmessungen der vergrößerten Bildansicht */
+.skate-preview-dialog {
+  width: 320px;
+  padding: 0;
 }
 
 /* Inhalt der Bildvorschau */
@@ -789,7 +833,7 @@ select:focus {
 /* Beschreibung des dargestellten Schlittschuhmodells */
 .skate-preview p {
   margin: 0;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 12px;
 }
 
@@ -812,9 +856,9 @@ select:focus {
   max-width: calc(100vw - 32px);
   padding: 16px;
 
-  background: #ffffff;
-  border: 1px solid #d9dee7;
-  border-left: 4px solid #d9dee7;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-border);
   border-radius: 9px;
 
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
@@ -829,17 +873,17 @@ select:focus {
 
 .toast-success .toast-icon {
   background: #dcfce7;
-  color: #15803d;
+  color: var(--color-success);
 }
 
 /* Fehler */
 .toast-error {
-  border-left-color: #dc2626;
+  border-left-color: var(--color-error);
 }
 
 .toast-error .toast-icon {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: var(--color-danger-background);
+  color: var(--color-danger);
 }
 
 /* Statussymbol */
@@ -869,7 +913,7 @@ select:focus {
   margin-bottom: 5px;
 
   font-size: 14px;
-  color: #172b46;
+  color: var(--color-text);
 }
 
 .toast-content p {
@@ -877,7 +921,7 @@ select:focus {
 
   font-size: 13px;
   line-height: 1.5;
-  color: #475569;
+  color: var(--color-text-secondary);
 
   overflow-wrap: anywhere;
 }
@@ -890,13 +934,13 @@ select:focus {
   background: transparent;
   border: none;
 
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 22px;
   line-height: 1;
 }
 
 .toast-close:hover {
-  color: #172b46;
+  color: var(--color-text);
 }
 
 /* Sanftes Einblenden */
@@ -913,39 +957,22 @@ select:focus {
 }
 
 /* =========================================
-   13. AUSLEIHE UND RÜCKGABECODE
+   13. AUSLEIHE UND BESTANDSLÖSCHUNG
 ========================================= */
 
-/* Gemeinsames Grundlayout der modalen Aktionsdialoge */
+/* Abmessungen der Ausleih-, Rückgabe- und Löschdialoge */
 .rental-dialog,
 .delete-dialog {
   width: 430px;
-  max-width: calc(100vw - 32px);
-  max-height: calc(100dvh - 32px);
-  margin: auto;
   padding: 28px;
-
-  background: white;
-  color: #172b46;
-  border: none;
-  border-radius: 12px;
-
-  overflow-y: auto;
-  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.25);
 }
 
-/* Abgedunkelter Hintergrund des Ausleihdialogs */
-.rental-dialog::backdrop,
-.delete-dialog::backdrop {
-  background: rgba(15, 23, 42, 0.55);
-}
-
-/* Überschrift des Ausleihdialogs */
+/* Überschriften der Aktionsdialoge */
 .rental-dialog h2,
 .delete-dialog h2 {
   margin: 0 0 18px;
   font-size: 22px;
-  color: #172b46;
+  color: var(--color-text);
   text-align: center;
 }
 
@@ -964,8 +991,8 @@ select:focus {
 .delete-skate-details {
   padding: 14px;
 
-  background: #f5f8fc;
-  border: 1px solid #d9dee7;
+  background: var(--color-surface-soft);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
 
   line-height: 1.5;
@@ -982,7 +1009,7 @@ select:focus {
 .rental-skate-details p,
 .delete-skate-details p {
   margin: 4px 0 0;
-  color: #475569;
+  color: var(--color-text-secondary);
   font-size: 14px;
 }
 
@@ -994,13 +1021,13 @@ select:focus {
   gap: 12px;
 
   padding: 14px 0;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--color-border-light);
 
   font-size: 14px;
 }
 
 .rental-form-details span {
-  color: #475569;
+  color: var(--color-text-secondary);
 }
 
 .rental-form-details strong {
@@ -1017,7 +1044,7 @@ select:focus {
 /* Bestätigung einer erfolgreich durchgeführten Ausleihe */
 .rental-success > p {
   margin: 0;
-  color: #166534;
+  color: var(--color-success-text);
   font-size: 14px;
   line-height: 1.5;
   text-align: center;
@@ -1032,13 +1059,13 @@ select:focus {
 
   padding: 18px;
 
-  background: #eaf4ff;
-  border: 1px solid #b8d6fa;
+  background: var(--color-info-background);
+  border: 1px solid var(--color-info-border);
   border-radius: 8px;
 }
 
 .rental-code-display > span {
-  color: #475569;
+  color: var(--color-text-secondary);
   font-size: 13px;
 }
 
@@ -1053,11 +1080,11 @@ select:focus {
   margin: 14px 0 0;
   padding: 12px;
 
-  background: #fce8e8;
-  border: 1px solid #f5c2c7;
+  background: var(--color-error-background);
+  border: 1px solid var(--color-error-border);
   border-radius: 6px;
 
-  color: #b91c1c;
+  color: var(--color-danger);
   font-size: 13px;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -1068,21 +1095,17 @@ select:focus {
   display: none;
 }
 
-/* =========================================
-   14. BESTANDSLÖSCHUNG
-========================================= */
-
 /* Hinweis auf die Folgen einer vollständigen Bestandslöschung */
 .delete-dialog-warning {
   margin: 0;
-  color: #475569;
+  color: var(--color-text-secondary);
   font-size: 14px;
   line-height: 1.5;
   text-align: center;
 }
 
 /* =========================================
-   15. REGALÜBERSICHT
+   14. REGALÜBERSICHT
 ========================================= */
 
 .storage-overview {
@@ -1102,17 +1125,15 @@ select:focus {
   padding: 11px 12px;
   border: 1px solid #d8e1ed;
   border-radius: 9px;
-  background: #f5f8fc;
+  background: var(--color-surface-soft);
   color: #34455c;
-  font: inherit;
   font-weight: 600;
-  cursor: pointer;
 }
 
 .storage-tabs button.active {
-  background: #2563eb;
-  color: white;
-  border-color: #2563eb;
+  background: var(--color-focus);
+  color: var(--color-surface);
+  border-color: var(--color-focus);
 }
 
 /* Kapazitätsübersicht und Regalfachüberschriften */
@@ -1126,15 +1147,20 @@ select:focus {
 
 .storage-summary span,
 .storage-free {
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 13px;
+}
+
+/* Freie Kapazität als eigene Zeile anzeigen */
+.storage-free {
+  display: block;
 }
 
 /* Ausgeliehene Paare innerhalb der reservierten Regalkapazität hervorheben */
 .storage-rented {
   display: block;
   margin-top: 7px;
-  color: #2563eb;
+  color: var(--color-focus);
   font-size: 13px;
 }
 
@@ -1154,7 +1180,7 @@ select:focus {
 
   border: 1px solid #dbe3ed;
   border-radius: 10px;
-  background: #fff;
+  background: var(--color-surface);
 
   color: inherit;
   text-align: left;
@@ -1179,12 +1205,12 @@ select:focus {
   margin-bottom: 9px;
 }
 
-/* Gelb: teilweise belegtes Regalfach */
+/* Kapazitätsbalken bei teilweise belegtem Regalfach */
 .storage-progress-fill {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #e0a53c;
+  background: var(--color-storage-partial);
   transition: width 0.2s;
 }
 
@@ -1195,7 +1221,7 @@ select:focus {
 
 .storage-slot--empty .storage-progress-fill,
 .storage-slot--empty .storage-indicator {
-  background: #22a06b;
+  background: var(--color-storage-empty);
 }
 
 /* Rot: vollständig belegtes Regalfach */
@@ -1205,7 +1231,7 @@ select:focus {
 
 .storage-slot--full .storage-progress-fill,
 .storage-slot--full .storage-indicator {
-  background: #dc5555;
+  background: var(--color-storage-full);
 }
 
 /* Farbiger Statusindikator eines Regalfachs */
@@ -1214,7 +1240,7 @@ select:focus {
   height: 10px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: #e0a53c;
+  background: var(--color-storage-partial);
 }
 
 /* Anzeige und Auswahlbutton des Regalfachfelds */
@@ -1235,10 +1261,11 @@ select:focus {
   text-align: center;
 }
 
-.storage-picker-display {
-  background: #f5f8fc;
+.form-group .storage-picker-display {
+  background: var(--color-surface-soft);
   cursor: default;
   user-select: none;
+  pointer-events: none;
 }
 
 /* Auswahlbutton nutzt den verbleibenden Platz */
@@ -1251,7 +1278,7 @@ select:focus {
 .storage-validation-error {
   grid-column: 2;
   margin: 0;
-  color: #b91c1c;
+  color: var(--color-danger);
   font-size: 13px;
   font-weight: 600;
 }
@@ -1277,7 +1304,7 @@ select:focus {
 
 .storage-slot--selectable:hover,
 .storage-slot--selectable:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--color-focus);
 }
 
 /* Ungeeignete Regalfächer visuell abschwächen */
@@ -1293,7 +1320,11 @@ select:focus {
   font-size: 13px;
 }
 
-/* Rückgabeformular und Ausleihsuche */
+/* =========================================
+   15. RÜCKGABE UND AUSLEIHSUCHE
+========================================= */
+
+/* Rückgabeformular und Ausleihsuche nebeneinander anordnen */
 
 .rental-content-grid {
   display: grid;
@@ -1320,10 +1351,7 @@ select:focus {
 }
 
 .return-form .return-input {
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  font-family: Consolas, monospace;
+  font-family: var(--font-monospace);
   font-size: 24px;
   font-weight: 700;
   letter-spacing: 2px;
@@ -1338,17 +1366,11 @@ select:focus {
 
 .return-form .return-input:disabled {
   opacity: 0.7;
-  cursor: not-allowed;
 }
 
 /* Rückgabebestätigung */
-
-.return-success-dialog {
-  width: 430px;
-}
-
 .return-success-dialog h2 {
-  color: #15803d;
+  color: var(--color-success);
   margin: 0 0 16px;
 }
 
@@ -1375,7 +1397,7 @@ select:focus {
 }
 
 .return-location-display strong {
-  font-family: Consolas, monospace;
+  font-family: var(--font-monospace);
   font-size: 36px;
   line-height: 1.2;
 }
@@ -1383,9 +1405,9 @@ select:focus {
 .return-skate-details {
   padding: 14px;
   margin-bottom: 18px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--color-border-light);
   border-radius: 10px;
-  background: #f8fafc;
+  background: var(--color-surface-subtle);
 }
 
 .return-skate-details p {
@@ -1422,8 +1444,6 @@ select:focus {
 /* Layout für Tablets und Smartphones */
 @media (max-width: 700px) {
   .navbar {
-    flex-direction: column;
-    align-items: stretch;
     gap: 12px;
     padding: 14px 16px;
   }
@@ -1509,6 +1529,11 @@ select:focus {
     max-width: none;
   }
 
+  /* Rückgabeformular und Ausleihsuche untereinander darstellen */
+  .rental-content-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   /* Abstand zur Navbar beim Scrollen berücksichtigen */
   #bestand {
     scroll-margin-top: 160px;
@@ -1523,14 +1548,6 @@ select:focus {
 
   .storage-slot {
     padding: 12px;
-  }
-}
-
-/* Rückgabeformular */
-
-@media (max-width: 700px) {
-  .rental-content-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1572,10 +1589,8 @@ select:focus {
     padding: 10px 6px;
     font-size: 12px;
   }
-}
 
-/* Rückgabeformular */
-@media (max-width: 400px) {
+  /* Rückgabecode und Regalfachcode an kleine Bildschirme anpassen */
   .return-form .return-input {
     font-size: 20px;
   }
@@ -1639,7 +1654,7 @@ select:focus {
     background: white;
     color: black;
 
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font-base);
     font-size: 11pt;
     line-height: 1.5;
 
@@ -1685,7 +1700,7 @@ select:focus {
 
   .receipt-return-code strong {
     display: block;
-    font-family: Consolas, monospace;
+    font-family: var(--font-monospace);
     font-size: 21pt;
     letter-spacing: 1px;
     white-space: nowrap;

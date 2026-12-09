@@ -88,7 +88,7 @@ test('Schlittschuhe mit Regalfachauswahl erfassen und Bestandsmengen ändern', a
       if (!skate) {
         return json({
           title: 'Schlittschuhe nicht gefunden',
-          detail: `Schlittschuh-ID #${quantityMatch[1]} existiert nicht.`,
+          detail: `Bestands-ID #${quantityMatch[1]} existiert nicht.`,
           status: 404,
         }, 404)
       }
@@ -620,7 +620,7 @@ test('Schlittschuhbestände unter Berücksichtigung der Lagerkapazität verschie
       if (!skate) {
         return json({
           title: 'Schlittschuhe nicht gefunden',
-          detail: `Schlittschuh-ID #${storageMatch[1]} existiert nicht.`,
+          detail: `Bestands-ID #${storageMatch[1]} existiert nicht.`,
           status: 404,
         }, 404)
       }
@@ -1103,7 +1103,7 @@ test('Schlittschuhe ausleihen, zurückgeben und löschen sowie Lagerkapazität p
       if (skateDeleted) {
         return json({
           title: 'Schlittschuhe nicht gefunden',
-          detail: `Schlittschuh-ID #${skate.id} existiert nicht.`,
+          detail: `Bestands-ID #${skate.id} existiert nicht.`,
           status: 404,
         }, 404)
       }

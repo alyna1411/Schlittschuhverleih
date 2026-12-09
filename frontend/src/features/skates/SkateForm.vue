@@ -1,11 +1,13 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 
+// Ausgewähltes Regalfach und Zustand der Bestandserfassung übernehmen
 const props = defineProps({
   selectedStorageLocation: { type: String, default: '' },
   isSubmitting: { type: Boolean, default: false },
 })
 
+// Bestandserfassung und Regalfachauswahl an die übergeordnete Ansicht weitergeben
 const emit = defineEmits(['add-skate', 'choose-storage'])
 
 // Formulardaten
@@ -18,26 +20,47 @@ const storageLocation = computed(() => props.selectedStorageLocation)
 const storageError = ref(false)
 const quantityInput = ref(null)
 
+// Fehlermeldung nach erfolgreicher Regalfachauswahl zurücksetzen
 watch(storageLocation, (location) => {
-  if (location) storageError.value = false
+  if (location) {
+    storageError.value = false
+  }
 })
 
 // Passende Farben zum gewählten Modell bestimmen
 const availableColors = computed(() => {
-  if (type.value === 'Eishockey') return ['Rot']
-  if (type.value === 'Freizeit') return ['Blau']
-  if (type.value === 'Eiskunstlauf') {
-    if (category.value === 'Damen') return ['Weiß']
-    if (category.value === 'Herren') return ['Schwarz']
-    if (category.value === 'Kinder') return ['Weiß', 'Schwarz']
+  if (type.value === 'Eishockey') {
+    return ['Rot']
   }
+
+  if (type.value === 'Freizeit') {
+    return ['Blau']
+  }
+
+  if (type.value === 'Eiskunstlauf') {
+    if (category.value === 'Damen') {
+      return ['Weiß']
+    }
+
+    if (category.value === 'Herren') {
+      return ['Schwarz']
+    }
+
+    if (category.value === 'Kinder') {
+      return ['Weiß', 'Schwarz']
+    }
+  }
+
   return []
 })
 
 // Kategorie bei Typwechsel anpassen
 watch(type, (newType) => {
-  if (newType === 'Freizeit') category.value = 'Unisex'
-  else if (category.value === 'Unisex') category.value = 'Damen'
+  if (newType === 'Freizeit') {
+    category.value = 'Unisex'
+  } else if (category.value === 'Unisex') {
+    category.value = 'Damen'
+  }
 })
 
 // Passende Farbe automatisch auswählen
@@ -51,20 +74,28 @@ watch([type, category], () => {
 
 // Benötigte Lagerkapazität vor der Regalfachauswahl prüfen
 function chooseStorage() {
-  if (props.isSubmitting) return
+  if (props.isSubmitting) {
+    return
+  }
 
-  if (!quantityInput.value?.reportValidity()) return
+  if (!quantityInput.value?.reportValidity()) {
+    return
+  }
 
   emit('choose-storage', Number(quantity.value))
 }
 
 // Eingaben prüfen und Schlittschuhdaten weitergeben
 function submitForm() {
-  if (props.isSubmitting) return
+  if (props.isSubmitting) {
+    return
+  }
 
   storageError.value = !storageLocation.value.trim()
 
-  if (storageError.value) return
+  if (storageError.value) {
+    return
+  }
 
   const skateData = {
     type: type.value,
@@ -78,11 +109,15 @@ function submitForm() {
   if (
     !availableColors.value.includes(skateData.color) ||
     !Number.isInteger(skateData.size) ||
-    skateData.size < 20 || skateData.size > 55 ||
+    skateData.size < 20 ||
+    skateData.size > 55 ||
     !Number.isInteger(skateData.quantity) ||
-    skateData.quantity < 1 || skateData.quantity > 10 ||
+    skateData.quantity < 1 ||
+    skateData.quantity > 10 ||
     !/^[ABC][1-3]\.[1-3]$/.test(skateData.storageLocation)
-  ) return
+  ) {
+    return
+  }
 
   emit('add-skate', skateData)
 }
@@ -95,6 +130,7 @@ function resetForm() {
   storageError.value = false
 }
 
+// Zurücksetzen des Formulars für die übergeordnete Ansicht bereitstellen
 defineExpose({ resetForm })
 </script>
 

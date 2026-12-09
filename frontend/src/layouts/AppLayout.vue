@@ -11,12 +11,11 @@ const router = useRouter()
 const system = useRentalSystem()
 
 // Aktiven Navigationsbereich anhand der Route ermitteln
-const activeSection = computed(() => {
-  if (route.name === 'bestand') return 'bestand'
-  if (route.name === 'ausleihe') return 'ausleihe'
-  if (route.name === 'regale') return 'regale'
-  return ''
-})
+const activeSection = computed(() =>
+  ['bestand', 'ausleihe', 'regale'].includes(route.name)
+    ? route.name
+    : ''
+)
 
 // Fehlermeldungen gegenüber Erfolgsmeldungen priorisieren
 const toastMessage = computed(() =>
@@ -29,9 +28,11 @@ const toastType = computed(() =>
 
 // Auswahlmodus beim Verlassen der Regalübersicht beenden
 watch(() => route.name, (currentRoute, previousRoute) => {
-  if (previousRoute === 'regale' &&
-      currentRoute !== 'regale' &&
-      system.selectingStorageLocation.value) {
+  if (
+    previousRoute === 'regale' &&
+    currentRoute !== 'regale' &&
+    system.selectingStorageLocation.value
+  ) {
     system.cancelStorageSelection()
   }
 })
@@ -44,7 +45,10 @@ async function selectSection(section) {
     regale: '/storage',
   }
 
-  if (!paths[section]) return
+  if (!paths[section])
+  {
+    return
+  }
 
   // Normale Navigation beendet eine laufende Regalfachauswahl
   system.cancelStorageSelection()

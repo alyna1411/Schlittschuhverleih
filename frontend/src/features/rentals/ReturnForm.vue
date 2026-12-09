@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 
+// Zustand des Rückgabevorgangs übernehmen
 const props = defineProps({
   isSubmitting: {
     type: Boolean,
@@ -8,8 +9,10 @@ const props = defineProps({
   },
 })
 
+// Rückgabeaktion an die übergeordnete Ansicht weitergeben
 const emit = defineEmits(['return-rental'])
 
+// Rückgabecode und Referenz zum Eingabefeld verwalten
 const returnCode = ref('')
 const returnInput = ref(null)
 
@@ -34,7 +37,9 @@ const isValid = computed(() =>
 
 // Gültigen Rückgabecode übermitteln und mehrfache Anfragen verhindern
 function submitForm() {
-  if (!isValid.value || props.isSubmitting) return
+  if (!isValid.value || props.isSubmitting) {
+    return
+  }
 
   emit('return-rental', returnCode.value)
 }
@@ -49,6 +54,7 @@ function focusInput() {
   returnInput.value?.focus()
 }
 
+// Formularsteuerung für die übergeordnete Ansicht bereitstellen
 defineExpose({ resetForm, focusInput })
 </script>
 

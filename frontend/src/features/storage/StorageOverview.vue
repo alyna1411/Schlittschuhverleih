@@ -10,6 +10,7 @@ const props = defineProps({
   currentLocation: { type: String, default: '' },
 })
 
+// Ausgewähltes Regalfach an die übergeordnete Komponente weitergeben
 const emit = defineEmits(['choose-location'])
 
 // Aktuell angezeigtes Regal und verfügbare Regale
@@ -17,18 +18,26 @@ const selectedShelf = ref('A')
 const shelves = ['A', 'B', 'C']
 
 // Regalfächer des ausgewählten Regals filtern und sortieren
-const visibleLocations = computed(() => props.locations
-  .filter(location => location.code.startsWith(selectedShelf.value))
-  .sort((a, b) => a.code.localeCompare(b.code)))
+const visibleLocations = computed(() =>
+  props.locations
+    .filter(location => location.code.startsWith(selectedShelf.value))
+    .sort((a, b) => a.code.localeCompare(b.code))
+)
 
-// Anzahl belegter Slots im ausgewählten Regal berechnen
+// Belegte Kapazität des ausgewählten Regals berechnen
 const occupiedTotal = computed(() =>
-  visibleLocations.value.reduce((sum, l) => sum + l.occupiedPairs, 0)
+  visibleLocations.value.reduce(
+    (sum, location) => sum + location.occupiedPairs,
+    0
+  )
 )
 
 // Maximale Kapazität des ausgewählten Regals berechnen
 const capacityTotal = computed(() =>
-  visibleLocations.value.reduce((sum, l) => sum + l.maxCapacity, 0)
+  visibleLocations.value.reduce(
+    (sum, location) => sum + location.maxCapacity,
+    0
+  )
 )
 
 // Anzahl ausgeliehener Schlittschuhpaare je Regalfach berechnen
@@ -70,9 +79,25 @@ function chooseLocation(location) {
 
 // Belegungsstatus eines Regalfachs bestimmen
 function status(location) {
-  if (location.occupiedPairs >= location.maxCapacity) return 'full'
-  if (location.occupiedPairs === 0) return 'empty'
+  if (location.occupiedPairs >= location.maxCapacity) {
+    return 'full'
+  }
+
+  if (location.occupiedPairs === 0) {
+    return 'empty'
+  }
+
   return 'partial'
+}
+
+// Prozentuale Belegung eines Regalfachs für den Kapazitätsbalken berechnen
+function getOccupancyPercentage(location) {
+  return Math.min(
+    100,
+    location.maxCapacity
+      ? location.occupiedPairs / location.maxCapacity * 100
+      : 0
+  )
 }
 </script>
 
@@ -123,36 +148,29 @@ function status(location) {
         ]"
         @click="chooseLocation(location)"
       >
-        <!-- Regalfachcode und visueller Belegungsindikator -->
-        <div class="storage-slot-header">
+
+        <!-- Regalfachcode und visuellen Belegungsindikator anzeigen -->
+        <span class="storage-slot-header">
           <strong>{{ location.code }}</strong>
           <span
             class="storage-indicator"
             :class="`storage-indicator--${status(location)}`"
             aria-hidden="true"
           ></span>
-        </div>
+        </span>
 
         <!-- Aktuelle Belegung und maximale Kapazität -->
-        <div class="storage-count">
+        <span class="storage-count">
           {{ location.occupiedPairs }}/{{ location.maxCapacity }}
-        </div>
+        </span>
 
         <!-- Visuelle Darstellung der Regalfachbelegung -->
-        <div class="storage-progress" aria-hidden="true">
-          <div
+        <span class="storage-progress" aria-hidden="true">
+          <span
             class="storage-progress-fill"
-            :style="{
-              width: `${Math.min(
-                100,
-                location.maxCapacity
-                  ? location.occupiedPairs /
-                    location.maxCapacity * 100
-                  : 0
-              )}%`,
-            }"
-          ></div>
-        </div>
+            :style="{ width: `${getOccupancyPercentage(location)}%` }"
+          ></span>
+        </span>
 
         <!-- Freie Lagerkapazität anzeigen -->
         <span class="storage-free">

@@ -1396,4 +1396,70 @@ describe('SkatesView', () => {
     expect(dialog.element.open).toBe(false)
     expect(system.skates.value).toEqual([])
   })
+
+  // Navigation während einer laufenden Bestandsänderung verhindern
+  it('verhindert einen Seitenwechsel während einer Bestandsänderung', async () => {
+    const wrapper = mount({
+      template: '<RouterView />',
+    }, {
+      global: {
+        plugins: [router],
+        provide: {
+          [rentalSystemKey]: system,
+        },
+      },
+    })
+
+    await system.loadAll()
+    await flushPromises()
+
+    let resolveUpdate
+
+    // Noch nicht abgeschlossene Bestandsänderung simulieren
+    updateSkateQuantity.mockImplementation(
+      () => new Promise(resolve => {
+        resolveUpdate = resolve
+      })
+    )
+
+    await wrapper.get(
+      'button[aria-label="Bestand #1 erhöhen"]'
+    ).trigger('click')
+
+    expect(updateSkateQuantity).toHaveBeenCalledOnce()
+
+    // Seitenwechsel während der Speicherung versuchen
+    await router.push('/rentals')
+
+    expect(router.currentRoute.value.path).toBe('/skates')
+
+    // Aktualisierte Bestandsdaten bereitstellen
+    const updatedSkate = {
+      ...skates[0],
+      totalQuantity: 5,
+      availableQuantity: 5,
+    }
+
+    getAllSkates.mockResolvedValue([updatedSkate])
+
+    getAllStorageLocations.mockResolvedValue([
+      {
+        ...locations[0],
+        occupiedPairs: 5,
+        freeCapacity: 5,
+      },
+      locations[1],
+    ])
+
+    resolveUpdate(updatedSkate)
+
+    await flushPromises()
+
+    expect(system.skates.value).toEqual([updatedSkate])
+
+    // Navigation nach abgeschlossener Speicherung wieder ermöglichen
+    await router.push('/rentals')
+
+    expect(router.currentRoute.value.path).toBe('/rentals')
+  })
 })

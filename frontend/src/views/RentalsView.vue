@@ -1,16 +1,23 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
 import RentalList from '../features/rentals/RentalList.vue'
 import ReturnForm from '../features/rentals/ReturnForm.vue'
 import ReturnSuccessModal from '../features/rentals/ReturnSuccessModal.vue'
 import { useRentalSystem } from '../composables/useRentalSystem'
 
+// Zugriff auf den zentralen Anwendungszustand
 const system = useRentalSystem()
 
 // Formular, Rückgabedialog und laufende Rückgabe verwalten
 const returnForm = ref(null)
 const returnSuccessModal = ref(null)
 const isSubmitting = ref(false)
+
+// Seitenwechsel während einer laufenden Rückgabe verhindern
+onBeforeRouteLeave(() => {
+  return !isSubmitting.value
+})
 
 // Suchzustand für aktive Ausleihen verwalten
 const rentalSearch = ref('')
@@ -22,12 +29,19 @@ const isFiltered = computed(() => rentalSearch.value.trim() !== '')
 const filteredRentals = computed(() => {
   const query = rentalSearch.value.trim()
 
-  if (!query) return system.rentals.value
-  if (!/^[1-9]\d*$/.test(query)) return []
+  if (!query) {
+    return system.rentals.value
+  }
+
+  if (!/^[1-9]\d*$/.test(query)) {
+    return []
+  }
 
   const id = Number(query)
 
-  if (!Number.isSafeInteger(id)) return []
+  if (!Number.isSafeInteger(id)) {
+    return []
+  }
 
   return system.rentals.value.filter(
     rental => rental.id === id || rental.skateId === id,
@@ -49,7 +63,9 @@ function resetSearch() {
 
 // Rückgabe durchführen und mehrfache Anfragen verhindern
 async function returnRental(code) {
-  if (isSubmitting.value || system.completedReturn.value) return
+  if (isSubmitting.value || system.completedReturn.value) {
+    return
+  }
 
   isSubmitting.value = true
 

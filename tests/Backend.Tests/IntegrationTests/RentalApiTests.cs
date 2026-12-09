@@ -159,7 +159,7 @@ public class RentalApiTests
         await AssertSkateStateAsync(client, skate, 0);
     }
 
-    // Ausleihe mit nicht existierender Schlittschuh-ID ablehnen
+    // Ausleihe mit nicht existierender Bestands-ID ablehnen
     [Fact]
     public async Task Create_ShouldRejectUnknownSkate()
     {

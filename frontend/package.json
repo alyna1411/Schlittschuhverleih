@@ -1,7 +1,7 @@
 {
   "name": "frontend",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,10 +14,10 @@
   },
   "overrides": {
     "js-beautify": {
-      "glob": "14.0.2"
+      "glob": "^14.0.6"
     },
     "editorconfig": {
-      "minimatch": "11.0.1"
+      "minimatch": "^11.0.10"
     }
   },
   "dependencies": {

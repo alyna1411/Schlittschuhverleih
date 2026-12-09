@@ -1,30 +1,37 @@
-using backend.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
-using backend.Application.Services;
-using backend.Infrastructure.Persistence.Seed;
 using backend.Application.Interfaces;
-using backend.Infrastructure.Repositories;
+using backend.Application.Services;
 using backend.Infrastructure.Api;
+using backend.Infrastructure.Persistence;
+using backend.Infrastructure.Persistence.Seed;
+using backend.Infrastructure.Repositories;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Datenbankverbindung konfigurieren
+// Datenbankverbindung aus der Anwendungskonfiguration laden
 var connectionString = builder.Configuration
     .GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Datenbankverbindung fehlt.");
 
-var relativePath = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(connectionString).DataSource;
+// Datenbankpfad unabhängig vom aktuellen Arbeitsverzeichnis ermitteln
+var connectionStringBuilder =
+    new SqliteConnectionStringBuilder(connectionString);
 
 var databasePath = Path.GetFullPath(
-    Path.Combine(builder.Environment.ContentRootPath, relativePath)
-);
+    Path.Combine(
+        builder.Environment.ContentRootPath,
+        connectionStringBuilder.DataSource));
 
+// Datenbankverzeichnis bei Bedarf erstellen
 Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
+
+// Absoluten Datenbankpfad unter Beibehaltung der Verbindungseinstellungen setzen
+connectionStringBuilder.DataSource = databasePath;
 
 // DbContext mit SQLite registrieren
 builder.Services.AddDbContext<SkateDbContext>(options =>
-    options.UseSqlite($"Data Source={databasePath}")
-);
+    options.UseSqlite(connectionStringBuilder.ToString()));
 
 // Services und Repositories registrieren
 builder.Services.AddScoped<SkateService>();
@@ -68,8 +75,10 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+// REST-API-Endpunkte registrieren
 app.MapControllers();
 
+// Anwendung starten
 app.Run();
 
 // Integrationstests zugänglich machen

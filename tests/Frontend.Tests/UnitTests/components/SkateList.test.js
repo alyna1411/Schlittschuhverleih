@@ -110,16 +110,16 @@ describe('SkateList', () => {
     const imageSources = images.map(image => image.attributes('src'))
 
     expect(imageSources[0])
-      .toContain('eiskunstschuhe-herren-schwarz.png')
+      .toContain('eiskunstschuhe-herren-schwarz.webp')
 
     expect(imageSources[1])
-      .toContain('eiskunstschuhe-damen-weiss.png')
+      .toContain('eiskunstschuhe-damen-weiss.webp')
 
     expect(imageSources[2])
-      .toContain('freizeitschuhe-blau.png')
+      .toContain('freizeitschuhe-blau.webp')
 
     expect(imageSources[3])
-      .toContain('eishockeyschuhe-rot.png')
+      .toContain('eishockeyschuhe-rot.webp')
   })
 
   // Bestand nach Schlittschuhtyp filtern
@@ -785,7 +785,7 @@ describe('SkateList', () => {
       expect(dialog.element.open).toBe(true)
 
       expect(dialog.get('img').attributes('src'))
-        .toContain('eiskunstschuhe-herren-schwarz.png')
+        .toContain('eiskunstschuhe-herren-schwarz.webp')
 
       expect(dialog.get('img').attributes('alt'))
         .toBe('Eiskunstlauf – Kinder – Schwarz')

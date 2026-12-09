@@ -522,4 +522,60 @@ describe('StorageView', () => {
     expect(wrapper.get('.storage-free').text())
       .toContain('5 Slot(s) frei')
   })
+
+  // Navigation während eines laufenden Lagerortwechsels verhindern
+  it('verhindert einen Seitenwechsel während eines Lagerortwechsels', async () => {
+    // Regalfachauswahl für einen vorhandenen Bestand vorbereiten
+    getAllSkates.mockResolvedValue([skate])
+
+    await system.loadAll()
+
+    system.beginStorageSelection(skate.totalQuantity, skate.id)
+
+    const wrapper = mount({
+      template: '<RouterView />',
+    }, {
+      global: {
+        plugins: [router],
+        provide: {
+          [rentalSystemKey]: system,
+        },
+      },
+    })
+
+    await flushPromises()
+
+    let resolveMove
+
+    // Noch nicht abgeschlossenen Lagerortwechsel simulieren
+    updateSkateStorage.mockImplementation(
+      () => new Promise(resolve => {
+        resolveMove = resolve
+      })
+    )
+
+    await wrapper.get('button.storage-slot').trigger('click')
+
+    expect(updateSkateStorage).toHaveBeenCalledOnce()
+
+    // Seitenwechsel während der Speicherung versuchen
+    await router.push('/skates')
+
+    expect(router.currentRoute.value.path).toBe('/storage')
+
+    // Lagerortwechsel abschließen und aktualisierte Daten bereitstellen
+    getAllSkates.mockResolvedValue([movedSkate])
+    getAllStorageLocations.mockResolvedValue(movedLocations)
+
+    resolveMove(movedSkate)
+
+    await flushPromises()
+
+    expect(system.skates.value).toEqual([movedSkate])
+    expect(system.selectingStorageLocation.value).toBe(false)
+    expect(system.storageSelectionSkateId.value).toBeNull()
+
+    // Automatische Rückkehr zum Bestand nach erfolgreicher Speicherung prüfen
+    expect(router.currentRoute.value.path).toBe('/skates')
+  })
 })

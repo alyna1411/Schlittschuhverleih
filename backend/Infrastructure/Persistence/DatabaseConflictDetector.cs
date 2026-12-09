@@ -19,7 +19,9 @@ public static class DatabaseConflictDetector
         {
             // Konkurrierende Änderungen durch EF Core erkennen
             if (current is DbUpdateConcurrencyException)
+            {
                 return true;
+            }
 
             // Vorübergehend blockierte oder gesperrte SQLite-Zugriffe erkennen
             if (current is SqliteException sqliteException &&

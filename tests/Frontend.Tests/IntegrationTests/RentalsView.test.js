@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { effectScope } from 'vue'
+import { createRouter, createMemoryHistory } from 'vue-router'
 import RentalsView from '../../../frontend/src/views/RentalsView.vue'
 import {
   createRentalSystem,
@@ -349,5 +350,99 @@ describe('RentalsView', () => {
 
     expect(getAllSkates).not.toHaveBeenCalled()
     expect(getAllRentals).not.toHaveBeenCalled()
+  })
+
+  // Navigation während einer laufenden Rückgabe verhindern
+  it('verhindert einen Seitenwechsel während einer Rückgabe', async () => {
+    // Router ohne Veränderung der tatsächlichen Browser-Historie erstellen
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: '/rentals',
+          name: 'ausleihe',
+          component: RentalsView,
+        },
+        {
+          path: '/skates',
+          name: 'bestand',
+          component: {
+            template: '<div>Schlittschuhbestand</div>',
+          },
+        },
+      ],
+    })
+
+    await router.push('/rentals')
+    await router.isReady()
+
+    const wrapper = mount({
+      template: '<RouterView />',
+    }, {
+      global: {
+        plugins: [router],
+        provide: {
+          [rentalSystemKey]: system,
+        },
+      },
+    })
+
+    await flushPromises()
+
+    // Native Dialogmethoden für die Testumgebung simulieren
+    const dialog = wrapper.get('.return-success-dialog').element
+
+    dialog.showModal = vi.fn(() => {
+      dialog.setAttribute('open', '')
+    })
+
+    dialog.close = vi.fn(() => {
+      dialog.removeAttribute('open')
+      dialog.dispatchEvent(new Event('close'))
+    })
+
+    let resolveReturn
+
+    // Noch nicht abgeschlossene Rückgabe simulieren
+    returnSkate.mockImplementation(
+      () => new Promise(resolve => {
+        resolveReturn = resolve
+      })
+    )
+
+    await wrapper.get('#return-code').setValue('ABCD-EFGH')
+    await wrapper.get('.return-form').trigger('submit')
+
+    expect(returnSkate).toHaveBeenCalledOnce()
+
+    // Seitenwechsel während der Rückgabe versuchen
+    await router.push('/skates')
+
+    expect(router.currentRoute.value.path).toBe('/rentals')
+
+    // Rückgabe abschließen und aktualisierte Daten bereitstellen
+    getAllSkates.mockResolvedValue(skatesAfterReturn)
+
+    getAllRentals.mockResolvedValue(
+      rentals.filter(rental => rental.id !== 11)
+    )
+
+    resolveReturn(returnedSkate)
+
+    await flushPromises()
+
+    expect(dialog.open).toBe(true)
+    expect(system.completedReturn.value).toEqual(returnedSkate)
+
+    // Rückgabebestätigung abschließen
+    await wrapper.get('.return-success-dialog button').trigger('click')
+    await flushPromises()
+
+    expect(system.completedReturn.value).toBeNull()
+
+    // Navigation nach abgeschlossener Rückgabe wieder ermöglichen
+    await router.push('/skates')
+
+    expect(router.currentRoute.value.path).toBe('/skates')
   })
 })

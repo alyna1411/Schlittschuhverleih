@@ -55,12 +55,13 @@ public class SkateService
         }
 
         // Regalfachcode vereinheitlichen und prüfen
-        string code = dto.StorageLocation?.Trim().ToUpperInvariant()
-            ?? string.Empty;
+        string code = NormalizeStorageCode(dto.StorageLocation);
 
         if (!StorageRules.IsValidCode(code))
+        {
             throw new ApplicationValidationException(
                 "Ungültiger Regalfachcode.");
+        }
 
         // Schlittschuheigenschaften für eine eindeutige Speicherung vereinheitlichen
         string type = NormalizeValue(dto.Type);
@@ -69,7 +70,9 @@ public class SkateService
 
         // Alternative Schreibweise der Farbe Weiß vereinheitlichen
         if (color == "Weiss")
+        {
             color = "Weiß";
+        }
 
         // Transaktion für Bestandsprüfung und Neuanlage starten
         await using var transaction =
@@ -79,8 +82,10 @@ public class SkateService
         var location = await _storageRepository.GetByCodeAsync(code);
 
         if (location is null)
+        {
             throw new ApplicationValidationException(
                 "Regalfach existiert nicht.");
+        }
 
         // Verfügbare Regalfachkapazität prüfen
         await EnsureStorageCapacityAsync(
@@ -102,6 +107,7 @@ public class SkateService
                 "Schlittschuhe existieren bereits im Regalfach.");
         }
 
+        // Neuen Schlittschuhbestand mit vollständig verfügbaren Paaren erstellen
         var skate = new Skate
         {
             Type = type,
@@ -144,7 +150,9 @@ public class SkateService
         var skate = await _skateRepository.GetByIdForUpdateAsync(id);
 
         if (skate is null)
+        {
             return null;
+        }
 
         if (dto.Action == "increase")
         {
@@ -203,12 +211,13 @@ public class SkateService
         UpdateSkateStorageDto dto)
     {
         // Zielregalfachcode vereinheitlichen und validieren
-        string code = dto.StorageLocation?.Trim().ToUpperInvariant()
-            ?? string.Empty;
+        string code = NormalizeStorageCode(dto.StorageLocation);
 
         if (!StorageRules.IsValidCode(code))
+        {
             throw new ApplicationValidationException(
                 "Ungültiger Regalfachcode.");
+        }
 
         // Transaktion für Bestandsprüfung und Lagerortwechsel starten
         await using var transaction =
@@ -218,19 +227,25 @@ public class SkateService
         var skate = await _skateRepository.GetByIdForUpdateAsync(id);
 
         if (skate is null)
+        {
             return null;
+        }
 
         // Zielregalfach laden und dessen Existenz prüfen
         var targetLocation =
             await _storageRepository.GetByCodeAsync(code);
 
         if (targetLocation is null)
+        {
             throw new ApplicationValidationException(
                 "Zielregalfach existiert nicht.");
+        }
 
         // Keine Änderung, wenn das Regalfach bereits stimmt
         if (skate.StorageLocationId == targetLocation.Id)
+        {
             return ToResponseDto(skate, targetLocation.Code);
+        }
 
         // Kapazität für den gesamten Bestand im Zielregalfach prüfen
         await EnsureStorageCapacityAsync(
@@ -277,7 +292,9 @@ public class SkateService
         var skate = await _skateRepository.GetByIdForUpdateAsync(id);
 
         if (skate is null)
+        {
             return false;
+        }
 
         // Löschung verhindern, wenn der Bestand nicht vollständig verfügbar ist
         if (skate.AvailableQuantity != skate.TotalQuantity)
@@ -325,6 +342,21 @@ public class SkateService
             throw new ConflictException(
                 "Das Regalfach hat nicht genügend freie Slots.");
         }
+    }
+
+    // Regalfachcode vereinheitlichen und auf gültiges Format prüfen
+    private static string NormalizeStorageCode(string? value)
+    {
+        string code = value?.Trim().ToUpperInvariant()
+            ?? string.Empty;
+
+        if (!StorageRules.IsValidCode(code))
+        {
+            throw new ApplicationValidationException(
+                "Ungültiger Regalfachcode.");
+        }
+
+        return code;
     }
 
     // Schreibweise vereinheitlichen

@@ -1,10 +1,10 @@
 <script setup>
 import { ref, computed } from 'vue'
 
-import skatesWhite from '../../assets/skates/eiskunstschuhe-damen-weiss.png'
-import skatesBlack from '../../assets/skates/eiskunstschuhe-herren-schwarz.png'
-import skatesRed from '../../assets/skates/eishockeyschuhe-rot.png'
-import skatesBlue from '../../assets/skates/freizeitschuhe-blau.png'
+import skatesWhite from '../../assets/skates/eiskunstschuhe-damen-weiss.webp'
+import skatesBlack from '../../assets/skates/eiskunstschuhe-herren-schwarz.webp'
+import skatesRed from '../../assets/skates/eishockeyschuhe-rot.webp'
+import skatesBlue from '../../assets/skates/freizeitschuhe-blau.webp'
 
 const props = defineProps({
   skates: {
@@ -44,6 +44,26 @@ function sortBy(column) {
     sortColumn.value = column
     sortDirection.value = 'asc'
   }
+}
+
+// Zugänglichen Sortierstatus einer Tabellenspalte bestimmen
+function getSortStatus(column) {
+  if (sortColumn.value !== column) {
+    return 'none'
+  }
+
+  return sortDirection.value === 'asc'
+    ? 'ascending'
+    : 'descending'
+}
+
+// Sortiersymbol entsprechend der aktiven Sortierrichtung bestimmen
+function getSortIndicator(column) {
+  if (sortColumn.value !== column) {
+    return '⇅'
+  }
+
+  return sortDirection.value === 'asc' ? '▲' : '▼'
 }
 
 // Schlittschuhbestände anhand der gewählten Filter eingrenzen
@@ -133,7 +153,9 @@ function getSkateDescription(skate) {
 function openSkatePreview(skate) {
   const image = getSkateImage(skate)
 
-  if (!image) return
+  if (!image) {
+    return
+  }
 
   previewImage.value = image
   previewDescription.value = getSkateDescription(skate)
@@ -227,12 +249,7 @@ function closeSkatePreview() {
           <th scope="col">Bild</th>
           <th scope="col">Bestand #</th>
 
-          <th
-            scope="col"
-            :aria-sort="sortColumn === 'type'
-              ? (sortDirection === 'asc' ? 'ascending' : 'descending')
-              : 'none'"
-          >
+          <th scope="col" :aria-sort="getSortStatus('type')">
             <button
               type="button"
               class="sort-button"
@@ -240,19 +257,12 @@ function closeSkatePreview() {
             >
               Typ
               <span aria-hidden="true">
-                {{ sortColumn === 'type'
-                  ? (sortDirection === 'asc' ? '▲' : '▼')
-                  : '⇅' }}
+                {{ getSortIndicator('type') }}
               </span>
             </button>
           </th>
 
-          <th
-            scope="col"
-            :aria-sort="sortColumn === 'category'
-              ? (sortDirection === 'asc' ? 'ascending' : 'descending')
-              : 'none'"
-          >
+          <th scope="col" :aria-sort="getSortStatus('category')">
             <button
               type="button"
               class="sort-button"
@@ -260,19 +270,12 @@ function closeSkatePreview() {
             >
               Kategorie
               <span aria-hidden="true">
-                {{ sortColumn === 'category'
-                  ? (sortDirection === 'asc' ? '▲' : '▼')
-                  : '⇅' }}
+                {{ getSortIndicator('category') }}
               </span>
             </button>
           </th>
 
-          <th
-            scope="col"
-            :aria-sort="sortColumn === 'size'
-              ? (sortDirection === 'asc' ? 'ascending' : 'descending')
-              : 'none'"
-          >
+          <th scope="col" :aria-sort="getSortStatus('size')">
             <button
               type="button"
               class="sort-button"
@@ -280,9 +283,7 @@ function closeSkatePreview() {
             >
               Größe
               <span aria-hidden="true">
-                {{ sortColumn === 'size'
-                  ? (sortDirection === 'asc' ? '▲' : '▼')
-                  : '⇅' }}
+                {{ getSortIndicator('size') }}
               </span>
             </button>
           </th>

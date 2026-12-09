@@ -46,7 +46,9 @@ public class SkatesController : ControllerBase
 
         // Nicht vorhandenen Schlittschuhbestand melden
         if (skate is null)
+        {
             return SkateNotFound(id);
+        }
 
         return Ok(skate);
     }
@@ -61,7 +63,9 @@ public class SkatesController : ControllerBase
 
         // Nicht vorhandenen Schlittschuhbestand melden
         if (skate is null)
+        {
             return SkateNotFound(id);
+        }
 
         return Ok(skate);
     }
@@ -74,7 +78,9 @@ public class SkatesController : ControllerBase
 
         // Nicht vorhandenen Schlittschuhbestand melden
         if (!deleted)
+        {
             return SkateNotFound(id);
+        }
 
         // Erfolgreiche Löschung ohne Antwortinhalt bestätigen
         return NoContent();
@@ -86,6 +92,6 @@ public class SkatesController : ControllerBase
         return Problem(
             statusCode: StatusCodes.Status404NotFound,
             title: "Schlittschuhe nicht gefunden",
-            detail: $"Schlittschuh-ID #{id} existiert nicht.");
+            detail: $"Bestands-ID #{id} existiert nicht.");
     }
 }

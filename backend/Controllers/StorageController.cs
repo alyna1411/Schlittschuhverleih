@@ -20,6 +20,7 @@ public class StorageController : ControllerBase
     public async Task<ActionResult<List<StorageLocationResponseDto>>> GetAll()
     {
         var locations = await _storageService.GetAllAsync();
+
         return Ok(locations);
     }
 }

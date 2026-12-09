@@ -7,19 +7,19 @@ public static class SkateRules
     public const int MaxSize = 55;
     public const int MaxInitialQuantity = 10;
 
-    // Prüfung der zulässigen Schuhgröße (GR06)
+    // Prüfung der zulässigen Schuhgröße
     public static bool IsValidSize(int size)
     {
         return size >= MinSize && size <= MaxSize;
     }
 
-    // Prüfung der zulässigen Erfassungsmenge (GR07)
+    // Prüfung der zulässigen Erfassungsmenge
     public static bool IsValidInitialQuantity(int quantity)
     {
         return quantity >= 1 && quantity <= MaxInitialQuantity;
     }
 
-    // Prüfung der zulässigen Kombination aus Typ, Kategorie und Farbe (GR02-GR05)
+    // Prüfung der zulässigen Kombination aus Typ, Kategorie und Farbe
     public static bool IsValidCombination(
         string type,
         string category,

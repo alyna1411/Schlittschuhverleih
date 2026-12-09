@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import SkateForm from '../features/skates/SkateForm.vue'
 import SkateList from '../features/skates/SkateList.vue'
 import RentalForm from '../features/rentals/RentalForm.vue'
@@ -18,6 +18,11 @@ const deleteDialog = ref(null)
 
 // Gemeinsamer Zustand für laufende Speichervorgänge
 const isSubmitting = ref(false)
+
+// Seitenwechsel während laufender Speichervorgänge verhindern
+onBeforeRouteLeave(() => {
+  return !isSubmitting.value
+})
 
 // Lokaler Auswahlzustand für die Bestandslöschung
 const selectedDeleteSkateId = ref(null)
@@ -38,7 +43,10 @@ const selectedDeleteSkate = computed(() =>
 
 // Neue Schlittschuhe erfassen und Formular nach Erfolg zurücksetzen
 async function addSkate(data) {
-  if (isSubmitting.value) return
+  if (isSubmitting.value)
+  {
+    return
+  }
 
   isSubmitting.value = true
 
@@ -114,7 +122,9 @@ async function rentSkate(id) {
     !rentalDialog.value?.open ||
     selectedRentalSkate.value?.id !== id ||
     selectedRentalSkate.value.availableQuantity <= 0
-  ) return
+  ) {
+    return
+  }
 
   isSubmitting.value = true
 

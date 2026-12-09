@@ -32,6 +32,40 @@ public class SkateApiTests
         Assert.Empty(skates);
     }
 
+    // API-Anfrage mit zulässigem Host akzeptieren
+    [Fact]
+    public async Task GetAll_ShouldAcceptAllowedHost()
+    {
+        // Arrange
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        client.DefaultRequestHeaders.Host = "localhost";
+
+        // Act
+        var response = await client.GetAsync("/api/skates");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    // API-Anfrage mit unzulässigem Host ablehnen
+    [Fact]
+    public async Task GetAll_ShouldRejectDisallowedHost()
+    {
+        // Arrange
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        client.DefaultRequestHeaders.Host = "invalid.example.com";
+
+        // Act
+        var response = await client.GetAsync("/api/skates");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     // Neuen Bestand über die API erstellen und anschließend abrufen
     [Fact]
     public async Task Create_ShouldSaveAndReturnSkate()
@@ -363,7 +397,7 @@ public class SkateApiTests
         Assert.Contains(expectedField, problem.Errors.Keys);
     }
 
-    // Bestandsänderung bei unbekannter Schlittschuh-ID ablehnen
+    // Bestandsänderung bei unbekannter Bestands-ID ablehnen
     [Fact]
     public async Task UpdateQuantity_ShouldReturnNotFound()
     {
@@ -391,7 +425,7 @@ public class SkateApiTests
         Assert.Equal(404, problem.Status);
         Assert.Equal("Schlittschuhe nicht gefunden", problem.Title);
         Assert.Equal(
-            "Schlittschuh-ID #99999 existiert nicht.",
+            "Bestands-ID #99999 existiert nicht.",
             problem.Detail);
     }
 
@@ -584,7 +618,7 @@ public class SkateApiTests
         Assert.Equal(created.AvailableQuantity, saved.AvailableQuantity);
     }
 
-    // Lagerortwechsel bei unbekannter Schlittschuh-ID ablehnen
+    // Lagerortwechsel bei unbekannter Bestands-ID ablehnen
     [Fact]
     public async Task UpdateStorage_ShouldReturnNotFound()
     {
@@ -611,7 +645,7 @@ public class SkateApiTests
         Assert.Equal(404, problem.Status);
         Assert.Equal("Schlittschuhe nicht gefunden", problem.Title);
         Assert.Equal(
-            "Schlittschuh-ID #99999 existiert nicht.",
+            "Bestands-ID #99999 existiert nicht.",
             problem.Detail);
     }
 
@@ -673,7 +707,7 @@ public class SkateApiTests
         Assert.Equal(404, problem.Status);
         Assert.Equal("Schlittschuhe nicht gefunden", problem.Title);
         Assert.Equal(
-            $"Schlittschuh-ID #{created.Id} existiert nicht.",
+            $"Bestands-ID #{created.Id} existiert nicht.",
             problem.Detail);
     }
 

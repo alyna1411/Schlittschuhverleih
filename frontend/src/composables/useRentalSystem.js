@@ -8,11 +8,19 @@ import {
 } from '../services/rentalApi'
 import { getAllStorageLocations } from '../services/storageApi'
 
+// Anzeigedauer automatischer Erfolgsmeldungen in Millisekunden
+const SUCCESS_MESSAGE_DURATION_MS = 6000
+
 export const rentalSystemKey = Symbol('rental-system')
 
+// Gemeinsamen Anwendungszustand aus dem bereitgestellten Kontext beziehen
 export function useRentalSystem() {
   const system = inject(rentalSystemKey)
-  if (!system) throw new Error('RentalSystemProvider fehlt.')
+
+  if (!system) {
+    throw new Error('RentalSystemProvider fehlt.')
+  }
+
   return system
 }
 
@@ -23,7 +31,10 @@ function getErrorMessage(error, fallback) {
     : fallback
 }
 
+// Gemeinsamen Zustand und Aktionen des Schlittschuhverleihs bereitstellen
 export function createRentalSystem() {
+
+  // Anwendungsdaten und Benutzerbenachrichtigungen verwalten
   const skates = ref([])
   const rentals = ref([])
   const storageLocations = ref([])
@@ -53,7 +64,10 @@ export function createRentalSystem() {
 
   // Zielregalfach unter Berücksichtigung des Auswahlmodus prüfen
   function chooseStorageLocation(location) {
-    if (!selectingStorageLocation.value) return false
+    if (!selectingStorageLocation.value)
+    {
+      return false
+    }
 
     // Vorhandenes Regalfach und gegebenenfalls zu verschiebenden Bestand ermitteln
     const slot = storageLocations.value.find(item => item.code === location)
@@ -62,16 +76,25 @@ export function createRentalSystem() {
     )
 
     // Lagerortwechsel eines nicht vorhandenen Bestands verhindern
-    if (storageSelectionSkateId.value !== null && !currentSkate) return false
+    if (storageSelectionSkateId.value !== null && !currentSkate)
+    {
+      return false
+    }
 
     // Beim bisherigen Regalfach ist keine zusätzliche Kapazität erforderlich
     const unchangedLocation = currentSkate?.storageLocation === location
 
-    // Nur vorhandene, ausreichend freie Fächer können ausgewählt werden.
-    if (!slot || !Number.isInteger(requiredStorageCapacity.value) ||
-        requiredStorageCapacity.value < 1 ||
-        (!unchangedLocation &&
-         slot.freeCapacity < requiredStorageCapacity.value)) return false
+    // Nur vorhandene, ausreichend freie Fächer können ausgewählt werden
+    if (
+      !slot ||
+      !Number.isInteger(requiredStorageCapacity.value) ||
+      requiredStorageCapacity.value < 1 ||
+      (!unchangedLocation &&
+        slot.freeCapacity < requiredStorageCapacity.value)
+      )
+    {
+      return false
+    }
 
     // Beim Verschieben die Regalfachauswahl des Neuanlageformulars erhalten
     if (storageSelectionSkateId.value === null) {
@@ -113,11 +136,18 @@ export function createRentalSystem() {
 
   // Erfolgsmeldungen nach sechs Sekunden automatisch ausblenden
   watch(success, (message, _old, onCleanup) => {
-    if (!message) return
-    const timer = setTimeout(() => { success.value = '' }, 6000)
+    if (!message) {
+      return
+    }
+
+    const timer = setTimeout(() => {
+      success.value = ''
+    }, SUCCESS_MESSAGE_DURATION_MS)
+
     onCleanup(() => clearTimeout(timer))
   })
 
+  // Aktuelle Erfolgs- und Fehlermeldungen zurücksetzen
   function closeToast() {
     error.value = ''
     success.value = ''
@@ -275,7 +305,10 @@ export function createRentalSystem() {
 
   // Rückgabecode der letzten erfolgreichen Ausleihe in die Zwischenablage kopieren
   async function copyRentalCode() {
-    if (!lastRentalCode.value) return
+    if (!lastRentalCode.value)
+    {
+      return
+    }
 
     closeToast()
 

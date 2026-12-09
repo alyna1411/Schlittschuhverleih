@@ -1,6 +1,5 @@
 <script setup>
 import { onMounted, provide } from 'vue'
-// Root-Komponente rendert das Hauptlayout
 import AppLayout from './layouts/AppLayout.vue'
 import {
   createRentalSystem,
@@ -16,5 +15,6 @@ onMounted(() => system.loadAll())
 </script>
 
 <template>
+  <!-- Gemeinsames Hauptlayout der Anwendung darstellen -->
   <AppLayout />
 </template>
