@@ -107,9 +107,6 @@ Die Abhängigkeiten zwischen den Schichten werden mittels Dependency Injection (
 
 ```bash
 Schlittschuhverleih/
-├── .gitignore
-├── README.md
-│
 ├── backend/
 │   ├── Application/
 │   │   ├── DTOs/
@@ -219,19 +216,24 @@ Schlittschuhverleih/
 │   ├── vite.config.js
 │   └── vitest.config.js
 │
-└── tests/
-    ├── Backend.Tests/
-    │   ├── Backend.Tests.csproj
-    │   ├── IntegrationTests/
-    │   └── UnitTests/
-    │
-    └── Frontend.Tests/
-        ├── End2EndTests/
-        ├── IntegrationTests/
-        └── UnitTests/
-            ├── components/
-            ├── composables/
-            └── services/
+├── tests/
+│   ├── Backend.Tests/
+│   │   ├── Backend.Tests.csproj
+│   │   ├── IntegrationTests/
+│   │   └── UnitTests/
+│   │
+│   └── Frontend.Tests/
+│       ├── End2EndTests/
+│       ├── IntegrationTests/
+│       └── UnitTests/
+│           ├── components/
+│           ├── composables/
+│           └── services/
+│
+├── docs/
+│   └── screenshots/
+├── .gitignore
+└── README.md
 ```
 
 ## 🧪 Tests
@@ -285,7 +287,6 @@ Die Tests orientieren sich am Arrange-Act-Assert-Prinzip (AAA).
 ```bash
 
 git clone https://github.com/alyna1411/Schlittschuhverleih.git
-
 cd Schlittschuhverleih
 
 ```
@@ -301,6 +302,8 @@ dotnet run
 ```
 
 ### Frontend starten
+
+In einem separaten Terminal im Hauptprojektverzeichnis:
 
 ```bash
 
@@ -322,12 +325,17 @@ Frontend: http://localhost:5173
 
 ## 📸 Screenshots
 
-TBA
+### Schlittschuhbestand
 
+![Schlittschuhbestand](docs/screenshots/schlittschuhbestand.webp)
 
-## 🗺️ Zukünftige Erweiterungen
+### Ausleihe und Rückgabe
 
-TBA
+![Ausleihe und Rückgabe](docs/screenshots/ausleihe-rueckgabe.webp)
+
+### Regalübersicht
+
+![Regalübersicht](docs/screenshots/regaluebersicht.webp)
 
 
 ## 🎯 Projektziele
@@ -342,6 +350,16 @@ TBA
 - Dependency Inversion
 - Clean-Architecture-Prinzipien
 - Automatisierte Qualitätssicherung
+
+
+## 🗺️ Zukünftige Erweiterungen
+
+- Benutzerverwaltung mit Authentifizierung und rollenbasierter Autorisierung
+- Verwaltung abgeschlossener Ausleihvorgänge (Ausleihhistorie)
+- Statistische Auswertungen von Beständen und Ausleihvorgängen
+- Barcode- und QR-Code-Unterstützung für Ausleihe und Rückgabe
+- Weiterführende Optimierung der Barrierefreiheit
+- Bereitstellung für den produktiven Mehrbenutzerbetrieb
 
 
 
